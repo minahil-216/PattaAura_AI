@@ -1,0 +1,308 @@
+"use client";
+
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ExternalLink,
+  FlaskConical,
+  Leaf,
+  MessageCircle,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  Stethoscope,
+  TrendingUp,
+} from "lucide-react";
+import { BilingualBlock } from "./BilingualBlock";
+import { CareScheduleCard } from "./CareScheduleCard";
+import type { NewPlantInput } from "@/lib/storage";
+import type { DiagnosisResponse, LanguageMode } from "@/lib/types";
+import {
+  buildDiagnosisWhatsAppMessage,
+  buildWhatsAppShareUrl,
+  formatProductTypeLabel,
+} from "@/lib/whatsapp";
+
+interface DiagnosisResultProps {
+  diagnosis: DiagnosisResponse;
+  language: LanguageMode;
+  onRetry: () => void;
+  onSavePlant: (plant: NewPlantInput) => void;
+}
+
+export function DiagnosisResult({
+  diagnosis,
+  language,
+  onRetry,
+  onSavePlant,
+}: DiagnosisResultProps) {
+  const isUrdu = language === "romanUrdu";
+
+  const isLowConfidence =
+    !diagnosis.isPlantOrLeaf ||
+    diagnosis.confidence < 60 ||
+    diagnosis.confidenceLevel === "low";
+
+  const confidenceBadgeClasses =
+    diagnosis.confidenceLevel === "high"
+      ? "bg-[#e4f3e7] text-[#1f5133] border-[#b7dcc0]"
+      : diagnosis.confidenceLevel === "medium"
+        ? "bg-[#fdecd8] text-[#8d491f] border-[#f4cb9f]"
+        : "bg-[#fce7ec] text-[#943147] border-[#f2bbc8]";
+
+  const confidenceLabel =
+    diagnosis.confidenceLevel === "high"
+      ? isUrdu
+        ? "Zyada Yaqeen"
+        : "High Confidence"
+      : diagnosis.confidenceLevel === "medium"
+        ? isUrdu
+          ? "Darmiyana Yaqeen"
+          : "Medium Confidence"
+        : isUrdu
+          ? "Kam Yaqeen"
+          : "Low Confidence";
+
+  if (isLowConfidence) {
+    return (
+      <section className="animate-soft-fade-in rounded-[28px] border border-[#f5d0a9] bg-[#fff9f0] p-5 shadow-[0_10px_28px_rgba(180,100,45,0.08)] sm:p-7">
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#fde7d2] text-[#b45b25]">
+            <AlertTriangle className="h-5 w-5" />
+          </div>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="font-serif text-xl font-semibold text-[#783c17]">
+                {isUrdu
+                  ? "Yaqeen nahi hai, baraye meharbani wazeh tasveer upload karein 📸"
+                  : "Not sure, please upload a clearer photo 📸"}
+              </h2>
+              <span
+                className={`rounded-full border px-3 py-1 text-xs font-semibold ${confidenceBadgeClasses}`}
+              >
+                {diagnosis.confidence}% · {confidenceLabel}
+              </span>
+            </div>
+
+            <p className="text-sm leading-relaxed text-[#7c4d2d]">
+              {isUrdu
+                ? "Achay nateeje ke liye roshni mein pattay ke bilkul qareeb se saaf aur focus tasveer lein."
+                : "Try taking a sharp close-up photo of the leaf or plant in bright, even natural light."}
+            </p>
+
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-r from-[#d9754f] to-[#c96244] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:from-[#c86642] hover:to-[#b95539]"
+            >
+              <RotateCcw className="h-4 w-4" />
+              {isUrdu ? "Saaf Tasveer Upload Karein" : "Upload Clearer Photo"}
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const whatsappShareUrl = buildWhatsAppShareUrl(
+    buildDiagnosisWhatsAppMessage(diagnosis, language)
+  );
+
+  return (
+    <div className="animate-soft-fade-in space-y-5">
+      {/* Header + Condition Highlight Card */}
+      <section className="rounded-[28px] border border-[#d6e7d9] bg-white/95 p-5 shadow-[0_12px_34px_rgba(45,90,63,0.06)] sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#3a7051]">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#e5f3e8] text-[#2d6244]">
+                <Leaf className="h-3.5 w-3.5" />
+              </span>
+              <span>{isUrdu ? "Shanakht Shuda Poda" : "Identified Plant"}</span>
+            </div>
+            <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#1e3d2b] sm:text-3xl">
+              {isUrdu ? diagnosis.plantName.romanUrdu : diagnosis.plantName.en}{" "}
+              🌿
+            </h2>
+
+            {diagnosis.plantIdentification?.source === "plantnet" &&
+              typeof diagnosis.plantIdentification.score === "number" && (
+                <p className="inline-flex items-center gap-1.5 rounded-full border border-[#cce4d0] bg-[#eff8f1] px-3 py-1 text-xs font-medium text-[#27543a]">
+                  Pl@ntNet: {diagnosis.plantIdentification.name} (
+                  {diagnosis.plantIdentification.score}%)
+                </p>
+              )}
+
+            {diagnosis.plantIdentification?.source === "user" && (
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-[#f5d5df] bg-[#fff4f6] px-3 py-1 text-xs font-medium text-[#8a3f54]">
+                {isUrdu
+                  ? `Aapka likha hua naam: ${diagnosis.plantIdentification.name}`
+                  : `Plant name entered by you: ${diagnosis.plantIdentification.name}`}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
+            <span
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold ${confidenceBadgeClasses}`}
+            >
+              {diagnosis.confidence}% · {confidenceLabel}
+            </span>
+
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
+                diagnosis.isHealthy
+                  ? "border-[#bfe0c6] bg-[#e5f4e8] text-[#1f5133]"
+                  : "border-[#f3c6d0] bg-[#fcebef] text-[#943147]"
+              }`}
+            >
+              {diagnosis.isHealthy ? (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {isUrdu ? "Sehatmand" : "Healthy"}
+                </>
+              ) : (
+                <>
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  {isUrdu ? "Masla Mila" : "Issue Detected"}
+                </>
+              )}
+            </span>
+          </div>
+        </div>
+
+        {/* Highlighted Condition Card */}
+        <div className="mt-5 rounded-3xl border border-[#cce3d0] bg-gradient-to-br from-[#eff8f0] to-[#f8fcf6] p-4 sm:p-5">
+          <div className="mb-2 flex items-center gap-2.5 text-[#27543a]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#35684b] shadow-sm">
+              <Stethoscope className="h-4 w-4" />
+            </div>
+            <h3 className="font-serif text-base font-semibold">
+              {isUrdu ? "Bimari ya Halat 🩺" : "Condition 🩺"}
+            </h3>
+          </div>
+          <BilingualBlock
+            text={diagnosis.diseaseOrCondition}
+            mode={language}
+            className="text-sm font-medium text-[#213328] sm:text-base"
+          />
+        </div>
+      </section>
+
+      {/* Treatment Card */}
+      <section className="rounded-[28px] border border-[#d6e7d9] bg-white/95 p-5 shadow-[0_10px_28px_rgba(45,90,63,0.05)] sm:p-7">
+        <div className="mb-3 flex items-center gap-2.5 text-[#27543a]">
+          <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#e7f4ea] text-[#2e6345]">
+            <Sparkles className="h-4 w-4" />
+          </div>
+          <h3 className="font-serif text-lg font-semibold text-[#1e3d2b]">
+            {isUrdu ? "Ilaj aur Dekhbhal 💚" : "Treatment 💚"}
+          </h3>
+        </div>
+        <BilingualBlock
+          text={diagnosis.treatment}
+          mode={language}
+          className="text-sm text-[#2b4234] sm:text-base"
+        />
+      </section>
+
+      {/* Recommended Products Card */}
+      {diagnosis.fertilizerOrMedicine.length > 0 && (
+        <section className="rounded-[28px] border border-[#f2d6c6] bg-white/95 p-5 shadow-[0_10px_28px_rgba(180,100,60,0.06)] sm:p-7">
+          <div className="mb-4 flex items-center gap-2.5 text-[#7a3f26]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#fde9dc] text-[#c2633e]">
+              <FlaskConical className="h-4 w-4" />
+            </div>
+            <h3 className="font-serif text-lg font-semibold text-[#1e3d2b]">
+              {isUrdu
+                ? "Tajweez Shuda Khad ya Dawai 🧪"
+                : "Recommended Products 🧪"}
+            </h3>
+          </div>
+
+          <div className="space-y-3">
+            {diagnosis.fertilizerOrMedicine.map((item, idx) => {
+              const darazUrl = `https://www.daraz.pk/catalog/?q=${encodeURIComponent(item.name.trim())}`;
+
+              return (
+                <div
+                  key={`${item.name}-${idx}`}
+                  className="flex flex-col gap-3 rounded-3xl border border-[#f2dfd4] bg-[#fffaf5] p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-[#1e3d2b]">
+                        {item.name}
+                      </span>
+                      <span className="rounded-full border border-[#f5d2dc] bg-[#fff1f4] px-2.5 py-0.5 text-xs font-medium text-[#8a3f54]">
+                        {formatProductTypeLabel(item.type, language)}
+                      </span>
+                    </div>
+                    <BilingualBlock
+                      text={item.usage}
+                      mode={language}
+                      className="text-sm text-[#4a5f52]"
+                    />
+                  </div>
+
+                  <a
+                    href={darazUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#d9754f] to-[#c96244] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:from-[#c86642] hover:to-[#b95539] hover:shadow"
+                  >
+                    <span>
+                      {isUrdu
+                        ? "Daraz Pakistan par Talash Karein"
+                        : "Search on Daraz Pakistan"}
+                    </span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* What Will Improve Card */}
+      <section className="rounded-[28px] border border-[#f3d4de] bg-white/95 p-5 shadow-[0_10px_28px_rgba(160,80,105,0.06)] sm:p-7">
+        <div className="mb-3 flex items-center gap-2.5 text-[#8a3f54]">
+          <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#fde9ef] text-[#b4506c]">
+            <TrendingUp className="h-4 w-4" />
+          </div>
+          <h3 className="font-serif text-lg font-semibold text-[#1e3d2b]">
+            {isUrdu ? "Kya Behtar Hoga 🌸" : "What Will Improve 🌸"}
+          </h3>
+        </div>
+        <BilingualBlock
+          text={diagnosis.whatWillImprove}
+          mode={language}
+          className="text-sm text-[#2b4234] sm:text-base"
+        />
+
+        <div className="mt-5 flex flex-wrap items-center justify-end border-t border-[#f4e6ea] pt-4">
+          <a
+            href={whatsappShareUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#2b7a52] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#216341] hover:shadow"
+          >
+            <MessageCircle className="h-4 w-4" />
+            <span>
+              {isUrdu ? "WhatsApp par Share Karein" : "Share on WhatsApp"}
+            </span>
+          </a>
+        </div>
+      </section>
+
+      <CareScheduleCard
+        initialPlantName={
+          diagnosis.plantIdentification?.name || diagnosis.plantName.en
+        }
+        language={language}
+        onSavePlant={onSavePlant}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,299 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Info, Leaf } from "lucide-react";
+import { DiagnosisResult } from "@/components/DiagnosisResult";
+import { ImageUploader } from "@/components/ImageUploader";
+import { MyPlantsSection } from "@/components/MyPlantsSection";
+import {
+  addSavedPlant,
+  getSavedPlants,
+  markPlantWateredToday,
+  removeSavedPlant,
+  type NewPlantInput,
+} from "@/lib/storage";
+import type {
+  CompressedImageResult,
+  DiagnosisResponse,
+  LanguageMode,
+  PlantIdentification,
+  SavedPlant,
+} from "@/lib/types";
+
+const LANGUAGE_STORAGE_KEY = "pattaaura_language";
+
+export default function HomePage() {
+  const [language, setLanguage] = useState<LanguageMode>("en");
+  const [compressedImage, setCompressedImage] =
+    useState<CompressedImageResult | null>(null);
+  const [plantName, setPlantName] = useState("");
+  const [diagnosis, setDiagnosis] = useState<DiagnosisResponse | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isBusyError, setIsBusyError] = useState(false);
+  const [busyPlantIdentification, setBusyPlantIdentification] =
+    useState<PlantIdentification | null>(null);
+  const [savedPlants, setSavedPlants] = useState<SavedPlant[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      if (saved === "en" || saved === "romanUrdu") {
+        setLanguage(saved);
+      }
+    } catch {
+      // Ignore localStorage access issues
+    }
+    setSavedPlants(getSavedPlants());
+  }, []);
+
+  function handleSavePlant(plant: NewPlantInput) {
+    setSavedPlants(addSavedPlant(plant));
+  }
+
+  function handleWateredToday(plantId: string) {
+    setSavedPlants(markPlantWateredToday(plantId));
+  }
+
+  function handleRemovePlant(plantId: string) {
+    setSavedPlants(removeSavedPlant(plantId));
+  }
+
+  function handleLanguageChange(nextLanguage: LanguageMode) {
+    setLanguage(nextLanguage);
+    try {
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLanguage);
+    } catch {
+      // Ignore localStorage write issues
+    }
+  }
+
+  function handleImageReady(result: CompressedImageResult | null) {
+    setCompressedImage(result);
+    setDiagnosis(null);
+    setError(null);
+    setIsBusyError(false);
+    setBusyPlantIdentification(null);
+  }
+
+  async function handleAnalyze() {
+    if (!compressedImage) return;
+
+    setIsAnalyzing(true);
+    setError(null);
+    setIsBusyError(false);
+    setBusyPlantIdentification(null);
+    setDiagnosis(null);
+
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageDataUrl: compressedImage.dataUrl,
+          plantName: plantName.trim() || undefined,
+          language,
+        }),
+      });
+
+      const data = (await response.json()) as {
+        diagnosis?: DiagnosisResponse;
+        plantIdentification?: PlantIdentification;
+        error?: string;
+        errorCode?: string;
+      };
+
+      if (
+        data.errorCode === "AI_SERVICE_BUSY" ||
+        response.status === 503 ||
+        response.status === 429
+      ) {
+        setBusyPlantIdentification(
+          data.plantIdentification?.source === "plantnet"
+            ? data.plantIdentification
+            : null
+        );
+        setIsBusyError(true);
+        return;
+      }
+
+      if (!response.ok || !data.diagnosis) {
+        throw new Error(
+          data.error ||
+            (language === "romanUrdu"
+              ? "Tasveer ka tajziya nahi ho saka."
+              : "Failed to analyze the photo.")
+        );
+      }
+
+      setDiagnosis(data.diagnosis);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : language === "romanUrdu"
+            ? "Kuch masla pesh aaya. Baraye meharbani dobara koshish karein."
+            : "Something went wrong. Please retry."
+      );
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }
+
+  const isUrdu = language === "romanUrdu";
+  const displayedError = isBusyError
+    ? isUrdu
+      ? "AI service is waqt masroof hai, baraye meharbani kuch minute baad dobara koshish karein."
+      : "The AI service is busy right now, please try again in a few minutes."
+    : error;
+
+  return (
+    <div className="relative min-h-screen overflow-hidden">
+      {/* Soft decorative leaf & blossom blobs in the background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      >
+        <div className="animate-gentle-float absolute -left-20 -top-16 h-72 w-72 rounded-[60%_40%_55%_45%/45%_55%_45%_55%] bg-[#d9ecdc]/70 blur-3xl sm:h-96 sm:w-96" />
+        <div className="absolute -right-20 top-24 h-64 w-64 rounded-[45%_55%_40%_60%/55%_45%_55%_45%] bg-[#fde4d6]/70 blur-3xl sm:h-80 sm:w-80" />
+        <div className="absolute -left-14 bottom-16 h-64 w-64 rounded-[55%_45%_60%_40%/40%_60%_45%_55%] bg-[#f9dde4]/65 blur-3xl sm:h-80 sm:w-80" />
+        <div className="animate-gentle-float absolute -bottom-20 right-4 h-72 w-72 rounded-[50%_50%_40%_60%/55%_45%_60%_40%] bg-[#dcefe0]/70 blur-3xl sm:h-96 sm:w-96" />
+
+        <svg
+          className="absolute right-6 top-6 h-24 w-24 text-[#cbe4cf]/55 sm:right-12 sm:top-10 sm:h-32 sm:w-32"
+          viewBox="0 0 120 120"
+          fill="currentColor"
+        >
+          <path d="M96 18C62 18 34 40 32 76C32 82 34 88 38 92C44 96 52 98 60 98C86 98 102 72 102 32C102 25 100 18 96 18Z" />
+        </svg>
+        <svg
+          className="absolute bottom-12 left-4 h-20 w-20 -rotate-45 text-[#f7d7df]/55 sm:left-10 sm:h-28 sm:w-28"
+          viewBox="0 0 120 120"
+          fill="currentColor"
+        >
+          <path d="M96 18C62 18 34 40 32 76C32 82 34 88 38 92C44 96 52 98 60 98C86 98 102 72 102 32C102 25 100 18 96 18Z" />
+        </svg>
+      </div>
+
+      <div className="mx-auto flex min-h-screen max-w-2xl flex-col px-4 py-5 sm:px-6 sm:py-10">
+        <header className="mb-6 space-y-3 sm:mb-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#f5d2dc] bg-[#fff3f6]/90 px-3.5 py-1 text-xs font-medium text-[#8a3f54] shadow-sm">
+              {isUrdu
+                ? "Assalam o Alaikum, paude ke dost 🌿"
+                : "Hello, plant friend 🌿"}
+            </span>
+
+            <div
+              className="inline-flex rounded-full border border-[#cfe3d3] bg-white/90 p-1 text-xs font-semibold shadow-sm"
+              role="group"
+              aria-label="Language toggle"
+            >
+              {(
+                [
+                  { id: "en", label: "English" },
+                  { id: "romanUrdu", label: "Roman Urdu" },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => handleLanguageChange(option.id)}
+                  className={`min-h-[44px] rounded-full px-4 py-2 transition-all duration-200 ${
+                    language === option.id
+                      ? "bg-[#35684b] text-white shadow-sm"
+                      : "text-[#425c4b] hover:bg-[#eef7ef] hover:text-[#1f3b2a]"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3.5 rounded-[28px] border border-[#dceadf] bg-white/85 px-4 py-3.5 shadow-[0_10px_28px_rgba(45,90,63,0.06)] backdrop-blur-sm sm:px-5 sm:py-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#f6d5c1] bg-gradient-to-br from-[#dff0e3] via-[#eaf6ec] to-[#fde9dc] text-[#2f6345] shadow-sm">
+              <Leaf className="h-6 w-6" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-[#1e3d2b] sm:text-3xl">
+                PattaAura AI 🌱
+              </h1>
+              <p className="text-xs text-[#4f6858] sm:text-sm">
+                {isUrdu
+                  ? "Podon aur patton ki sehat ke liye pyari aur asaan AI rehnumai"
+                  : "Cozy AI care for happy leaves and thriving little gardens"}
+              </p>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 space-y-6">
+          <ImageUploader
+            language={language}
+            isAnalyzing={isAnalyzing}
+            compressedImage={compressedImage}
+            plantName={plantName}
+            onPlantNameChange={setPlantName}
+            onImageReady={handleImageReady}
+            onAnalyze={handleAnalyze}
+          />
+
+          {displayedError && (
+            <div className="animate-soft-fade-in rounded-3xl border border-[#f3c6cf] bg-[#fff2f4] px-5 py-4 text-sm text-[#8e2a3f] shadow-sm">
+              <p>{displayedError}</p>
+              {isBusyError && busyPlantIdentification && (
+                <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#cde3d2] bg-[#eff8f1] px-3.5 py-1.5 text-xs font-medium text-[#27543a]">
+                  {isUrdu
+                    ? `Pl@ntNet se shanakht shuda poda: ${busyPlantIdentification.name}`
+                    : `Pl@ntNet identified plant: ${busyPlantIdentification.name}`}
+                  {typeof busyPlantIdentification.score === "number"
+                    ? ` (${busyPlantIdentification.score}%)`
+                    : ""}
+                </p>
+              )}
+            </div>
+          )}
+
+          {diagnosis && (
+            <DiagnosisResult
+              diagnosis={diagnosis}
+              language={language}
+              onRetry={() => handleImageReady(null)}
+              onSavePlant={handleSavePlant}
+            />
+          )}
+
+          <MyPlantsSection
+            plants={savedPlants}
+            language={language}
+            onWateredToday={handleWateredToday}
+            onRemovePlant={handleRemovePlant}
+          />
+        </main>
+
+        <footer className="mt-8 rounded-3xl border border-[#dceadf] bg-white/80 px-5 py-4 text-xs leading-relaxed text-[#4f6858] shadow-sm">
+          <div className="flex items-start gap-2.5">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#498060]" />
+            <p>
+              {isUrdu ? (
+                <>
+                  <strong>Wazahat:</strong> PattaAura AI sirf AI par mabni
+                  mashwara deta hai. Yeh sirf maloomat ke liye hai aur kisi
+                  mahir-e-zaraat ke mashware ka mutabadil nahi hai.
+                </>
+              ) : (
+                <>
+                  <strong>Disclaimer:</strong> PattaAura AI provides
+                  AI-generated suggestions for informational purposes only. This
+                  is only advice and not a substitute for a professional
+                  botanist or agricultural expert.
+                </>
+              )}
+            </p>
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}
