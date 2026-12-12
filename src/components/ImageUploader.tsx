@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Leaf, Loader2, Sparkles, Trash2, Upload } from "lucide-react";
+import { Leaf, Loader2, Sparkles, Trash2 } from "lucide-react";
 import { compressImageStrongly } from "@/lib/imageCompression";
 import type { CompressedImageResult, LanguageMode } from "@/lib/types";
 
@@ -24,12 +24,19 @@ export function ImageUploader({
   onImageReady,
   onAnalyze,
 }: ImageUploaderProps) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isCompressing, setIsCompressing] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
 
   const isUrdu = language === "romanUrdu";
+
+  function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    void handleFile(file);
+  }
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -64,32 +71,34 @@ export function ImageUploader({
   function handleClear() {
     setFileError(null);
     onImageReady(null);
-    if (inputRef.current) {
-      inputRef.current.value = "";
+    if (cameraInputRef.current) {
+      cameraInputRef.current.value = "";
+    }
+    if (galleryInputRef.current) {
+      galleryInputRef.current.value = "";
     }
   }
 
   return (
     <section className="rounded-[28px] border border-[#d6e7d9] bg-white/95 p-5 shadow-[0_12px_34px_rgba(45,90,63,0.06)] backdrop-blur-sm sm:p-7">
       <input
-        ref={inputRef}
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={handleInputChange}
+      />
+      <input
+        ref={galleryInputRef}
         type="file"
         accept="image/*"
         className="hidden"
-        onChange={(e) => handleFile(e.target.files?.[0])}
+        onChange={handleInputChange}
       />
 
       {!compressedImage ? (
         <div
-          role="button"
-          tabIndex={0}
-          onClick={() => inputRef.current?.click()}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              inputRef.current?.click();
-            }
-          }}
           onDragOver={(e) => {
             e.preventDefault();
             setIsDragging(true);
@@ -98,12 +107,12 @@ export function ImageUploader({
           onDrop={(e) => {
             e.preventDefault();
             setIsDragging(false);
-            handleFile(e.dataTransfer.files?.[0]);
+            void handleFile(e.dataTransfer.files?.[0]);
           }}
-          className={`group flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed px-5 py-10 text-center transition-all duration-200 sm:py-12 ${
+          className={`flex min-h-[220px] flex-col items-center justify-center rounded-3xl border-2 border-dashed px-5 py-10 text-center transition-all duration-200 sm:py-12 ${
             isDragging
               ? "border-[#35684b] bg-[#e9f5ec]"
-              : "border-[#b9d6bf] bg-gradient-to-b from-[#fbfdf9] to-[#f2f9f3] hover:border-[#4c8665] hover:bg-[#eef7f0]"
+              : "border-[#b9d6bf] bg-gradient-to-b from-[#fbfdf9] to-[#f2f9f3]"
           }`}
         >
           {isCompressing ? (
@@ -117,7 +126,7 @@ export function ImageUploader({
             </div>
           ) : (
             <>
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl border border-[#f5d5df] bg-gradient-to-br from-[#e2f2e5] via-[#eef7ef] to-[#fdeae3] text-[#2e6345] shadow-sm transition-transform duration-200 group-hover:scale-105">
+              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl border border-[#f5d5df] bg-gradient-to-br from-[#e2f2e5] via-[#eef7ef] to-[#fdeae3] text-[#2e6345] shadow-sm">
                 <Leaf className="h-7 w-7" />
               </div>
 
@@ -129,14 +138,31 @@ export function ImageUploader({
 
               <p className="mt-2 max-w-md text-sm leading-relaxed text-[#526a5b]">
                 {isUrdu
-                  ? "Tasveer yahan drop karein ya phone/computer se muntakhab karein (JPG, PNG, WebP)."
-                  : "Tap to choose a clear close-up photo from your phone or drop it right here."}
+                  ? "Camera se taaza tasveer lein ya apni gallery se muntakhab karein (JPG, PNG, WebP)."
+                  : "Snap a close-up photo with your camera or pick one from your gallery."}
               </p>
 
-              <span className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#35684b] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors duration-200 group-hover:bg-[#2a543c]">
-                <Upload className="h-4 w-4" />
-                {isUrdu ? "Tasveer Muntakhab Karein" : "Choose Photo"}
-              </span>
+              <div className="mt-6 flex w-full max-w-md flex-col items-stretch justify-center gap-3 sm:max-w-none sm:flex-row sm:items-center">
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#35684b] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2a543c] hover:shadow sm:w-auto"
+                >
+                  <span aria-hidden="true">📷</span>
+                  <span>{isUrdu ? "Photo Khenchein" : "Take Photo"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => galleryInputRef.current?.click()}
+                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-[#f2c8b4] bg-[#fff5ee] px-6 py-3 text-sm font-semibold text-[#8a4326] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#fde9dc] hover:shadow sm:w-auto"
+                >
+                  <span aria-hidden="true">🖼️</span>
+                  <span>
+                    {isUrdu ? "Gallery Se Chunein" : "Choose from Gallery"}
+                  </span>
+                </button>
+              </div>
             </>
           )}
         </div>
