@@ -1,4 +1,7 @@
+import { getCatalogProductById } from "./products";
 import type { BilingualText, DiagnosisResponse, RecommendedProduct } from "./types";
+
+const MAX_RECOMMENDED_PRODUCTS = 3;
 
 function toBilingualText(
   value: unknown,
@@ -80,28 +83,46 @@ function extractFirstJsonBlock(rawText: string): JsonBlockExtraction {
 function normalizeProducts(value: unknown): RecommendedProduct[] {
   if (!Array.isArray(value)) return [];
 
-  return value
-    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
-    .map((item) => {
-      const rawType = typeof item.type === "string" ? item.type.toLowerCase() : "";
-      const type: RecommendedProduct["type"] =
-        rawType === "fertilizer" || rawType === "medicine" || rawType === "organic"
-          ? rawType
-          : "medicine";
+  const seenIds = new Set<string>();
+  const products: RecommendedProduct[] = [];
 
-      return {
-        name:
-          typeof item.name === "string" && item.name.trim()
-            ? item.name.trim()
-            : "General Plant Care Product",
-        type,
-        usage: toBilingualText(
-          item.usage,
-          "Follow label instructions carefully.",
-          "Dabba ya packet par likhi hidayat ke mutabiq istemal karein."
-        ),
-      };
+  for (const rawItem of value) {
+    if (products.length >= MAX_RECOMMENDED_PRODUCTS) break;
+
+    let rawId = "";
+    let rawReason: unknown = undefined;
+
+    if (typeof rawItem === "string") {
+      rawId = rawItem;
+    } else if (rawItem && typeof rawItem === "object") {
+      const obj = rawItem as Record<string, unknown>;
+      rawId = typeof obj.id === "string" ? obj.id : "";
+      rawReason = obj.reason ?? obj.usage;
+    }
+
+    if (!rawId.trim()) continue;
+
+    const catalogItem = getCatalogProductById(rawId);
+    if (!catalogItem || seenIds.has(catalogItem.id)) {
+      continue;
+    }
+
+    seenIds.add(catalogItem.id);
+    products.push({
+      id: catalogItem.id,
+      name: catalogItem.name,
+      use: catalogItem.use,
+      reason: toBilingualText(
+        rawReason,
+        catalogItem.use.en,
+        catalogItem.use.romanUrdu
+      ),
+      darazKeyword: catalogItem.darazKeyword,
+      type: catalogItem.type,
     });
+  }
+
+  return products;
 }
 
 /**
@@ -167,7 +188,9 @@ export function parseDiagnosisJson(rawText: string): DiagnosisResponse {
       "Remove severely affected leaves and monitor the plant.",
       "Zyada kharab pattay hata dein aur pode ki nigrani karein."
     ),
-    fertilizerOrMedicine: normalizeProducts(parsed.fertilizerOrMedicine),
+    fertilizerOrMedicine: normalizeProducts(
+      parsed.fertilizerOrMedicine ?? parsed.recommendedProducts
+    ),
     whatWillImprove: toBilingualText(
       parsed.whatWillImprove,
       "New leaf growth should look greener and healthier within 1-2 weeks.",

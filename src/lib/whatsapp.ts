@@ -46,8 +46,9 @@ export function buildDiagnosisWhatsAppMessage(
     diagnosis.fertilizerOrMedicine.length > 0
       ? diagnosis.fertilizerOrMedicine.map((item) => {
           const typeLabel = formatProductTypeLabel(item.type, language);
-          const usage = isUrdu ? item.usage.romanUrdu : item.usage.en;
-          return `- ${item.name} (${typeLabel}): ${usage}`;
+          const productName = isUrdu ? item.name.romanUrdu : item.name.en;
+          const usage = isUrdu ? item.reason.romanUrdu : item.reason.en;
+          return `- ${productName} (${typeLabel}): ${usage}`;
         })
       : [isUrdu ? "- Koi nahi" : "- None"];
 

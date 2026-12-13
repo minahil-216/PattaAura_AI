@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseDiagnosisJson } from "@/lib/jsonParser";
+import { PRODUCT_CATALOG } from "@/lib/products";
 import type {
   DiagnosisResponse,
   LanguageMode,
@@ -7,6 +8,9 @@ import type {
 } from "@/lib/types";
 
 export const maxDuration = 60;
+
+const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
+const MAX_IMAGE_DATA_URL_CHARS = 3.5 * 1024 * 1024;
 
 const NVIDIA_MODELS = [
   "nvidia/nemotron-3.5-super-vl-120b-a12b",
@@ -38,19 +42,46 @@ const UPSTREAM_REQUEST_TIMEOUT_MS = 30_000;
 
 type VisionProvider = "nvidia" | "gemini" | "openrouter";
 
-function buildPrompt(knownPlantName?: string): string {
-  const plantContext = knownPlantName
-    ? `The plant in this photo has been identified as "${knownPlantName}". Diagnose the disease or condition for "${knownPlantName}" only, and set "plantName.en" to "${knownPlantName}" (with a natural Roman Urdu name/description in "plantName.romanUrdu").`
-    : `Identify the plant and its disease or condition from the photo.`;
+interface PromptPlantContext {
+  userPlantName?: string;
+  plantNetCommonName?: string;
+  plantNetScientificName?: string;
+}
+
+function buildPrompt(context: PromptPlantContext): string {
+  let plantContext: string;
+  if (context.userPlantName) {
+    plantContext = `The user identified this plant as "${context.userPlantName}". Diagnose the disease or condition for "${context.userPlantName}" only, set "plantName.en" to "${context.userPlantName}", and provide a natural Roman Urdu common name in "plantName.romanUrdu".`;
+  } else if (context.plantNetCommonName) {
+    plantContext = `The plant in this photo has been identified as "${context.plantNetCommonName}"${
+      context.plantNetScientificName
+        ? ` (species reference: "${context.plantNetScientificName}")`
+        : ""
+    }. Diagnose the disease or condition for this plant, set "plantName.en" to "${context.plantNetCommonName}", and provide a natural Roman Urdu common name in "plantName.romanUrdu".`;
+  } else if (context.plantNetScientificName) {
+    plantContext = `The plant in this photo belongs to the species "${context.plantNetScientificName}". Diagnose its disease or condition, and provide ONLY its common everyday name in "plantName.en" and "plantName.romanUrdu". NEVER output "${context.plantNetScientificName}" or any Latin/scientific name.`;
+  } else {
+    plantContext = `Identify the plant using ONLY its common everyday name (never use a Latin/scientific name) and diagnose its disease or condition from the photo.`;
+  }
+
+  const catalogText = PRODUCT_CATALOG.map(
+    (item) => `- "${item.id}": ${item.use.en}`
+  ).join("\n");
 
   return `You are PattaAura AI, a plant & leaf disease detection assistant.
 ${plantContext}
 Analyze the uploaded photo and reply with VALID JSON ONLY. Do not include markdown code fences, explanations, or any text outside the JSON object.
 
+Allowed Product Catalog (choose ONLY from these IDs, maximum 3):
+${catalogText}
+
 Rules:
 1. If the photo is NOT a plant/leaf, or is too blurry, dark, or unclear to diagnose reliably, set "isPlantOrLeaf" accordingly and set "confidence" below 50.
 2. Provide every text field in both English ("en") and natural Roman Urdu ("romanUrdu").
-3. Return this exact JSON structure:
+3. Never include scientific/Latin plant names anywhere in your JSON output; always use common everyday plant names.
+4. For "fertilizerOrMedicine", choose ONLY product IDs from the Allowed Product Catalog above (maximum 3 items), each with a short "reason" in both languages explaining why it fits. Never invent or name any other product, brand, or chemical.
+5. If no catalog product is needed or appropriate (for example overwatering, root rot, heat/sun stress, or a healthy plant), return "fertilizerOrMedicine": [] and provide care advice in "treatment" (such as stopping watering, improving drainage, and removing damaged leaves).
+6. Return this exact JSON structure:
 {
   "isPlantOrLeaf": true,
   "plantName": { "en": "...", "romanUrdu": "..." },
@@ -60,9 +91,8 @@ Rules:
   "treatment": { "en": "...", "romanUrdu": "..." },
   "fertilizerOrMedicine": [
     {
-      "name": "Product or active ingredient name",
-      "type": "fertilizer" | "medicine" | "organic",
-      "usage": { "en": "...", "romanUrdu": "..." }
+      "id": "neem-oil",
+      "reason": { "en": "...", "romanUrdu": "..." }
     }
   ],
   "whatWillImprove": { "en": "...", "romanUrdu": "..." }
@@ -141,22 +171,28 @@ class UpstreamBusyError extends Error {
   }
 }
 
-function getBusyErrorMessage(
-  language: LanguageMode,
-  plantNetName?: string
-): string {
-  const baseMessage =
-    language === "romanUrdu"
-      ? "AI service is waqt masroof hai, baraye meharbani kuch minute baad dobara koshish karein."
-      : "The AI service is busy right now, please try again in a few minutes.";
-
-  if (!plantNetName) {
-    return baseMessage;
-  }
-
+function getBusyErrorMessage(language: LanguageMode): string {
   return language === "romanUrdu"
-    ? `Pl@ntNet se shanakht shuda poda: ${plantNetName}. ${baseMessage}`
-    : `Pl@ntNet identified plant: ${plantNetName}. ${baseMessage}`;
+    ? "AI service is waqt masroof hai, baraye meharbani kuch minute baad dobara koshish karein."
+    : "The AI service is busy right now, please try again in a few minutes.";
+}
+
+function getTooLargeErrorMessage(language: LanguageMode): string {
+  return language === "romanUrdu"
+    ? "Ye photo tajziye ke liye bohot bari hai. Baraye meharbani koi dosri photo try karein."
+    : "This photo is too large to analyze. Please try a different photo.";
+}
+
+function getLanguageFromHeader(request: Request): LanguageMode {
+  return request.headers.get("x-language") === "romanUrdu"
+    ? "romanUrdu"
+    : "en";
+}
+
+interface PlantNetMatch {
+  scientificName: string;
+  commonName?: string;
+  score: number;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -189,11 +225,11 @@ function decodeImageDataUrl(dataUrl: string): {
 
 async function identifyWithPlantNet(
   imageDataUrl: string
-): Promise<PlantIdentification | null> {
+): Promise<PlantNetMatch | null> {
   const plantNetKey = process.env.PLANTNET_API_KEY;
   if (!plantNetKey || plantNetKey === "your_plantnet_api_key_here") {
     console.warn(
-      "[PattaAura /api/analyze] PLANTNET_API_KEY not configured; falling back to NVIDIA-only."
+      "[PattaAura /api/analyze] PLANTNET_API_KEY not configured; falling back to AI identification."
     );
     return null;
   }
@@ -231,23 +267,22 @@ async function identifyWithPlantNet(
       return null;
     }
 
-    const commonName = top.species?.commonNames?.[0]?.trim() || undefined;
+    const commonName =
+      top.species?.commonNames
+        ?.map((name) => name.trim())
+        .find(
+          (name) =>
+            name.length > 0 &&
+            name.toLowerCase() !== scientificName.toLowerCase()
+        ) || undefined;
     const score = Math.max(0, Math.min(100, Math.round(top.score * 100)));
-    const displayName =
-      commonName && commonName.toLowerCase() !== scientificName.toLowerCase()
-        ? `${commonName} (${scientificName})`
-        : scientificName;
 
     console.log("[PattaAura /api/analyze] Pl@ntNet match:", {
-      name: displayName,
-      scientificName,
       commonName: commonName ?? null,
       score,
     });
 
     return {
-      source: "plantnet",
-      name: displayName,
       scientificName,
       commonName,
       score,
@@ -749,9 +784,17 @@ async function requestOpenRouterDiagnosis(
   );
 }
 
+function isSameAsScientificName(
+  candidate: string | undefined,
+  scientificName: string
+): boolean {
+  if (!candidate) return false;
+  return candidate.trim().toLowerCase() === scientificName.trim().toLowerCase();
+}
+
 export async function POST(request: Request) {
-  let language: LanguageMode = "en";
-  let plantIdentification: PlantIdentification | null = null;
+  let language: LanguageMode = getLanguageFromHeader(request);
+  let plantNetMatch: PlantNetMatch | null = null;
 
   try {
     const apiKey = process.env.NVIDIA_API_KEY;
@@ -765,11 +808,54 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as {
+    const contentLengthHeader = request.headers.get("content-length");
+    if (contentLengthHeader) {
+      const contentLength = Number(contentLengthHeader);
+      if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
+        return NextResponse.json(
+          {
+            error: getTooLargeErrorMessage(language),
+            errorCode: "PAYLOAD_TOO_LARGE",
+          },
+          { status: 413 }
+        );
+      }
+    }
+
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > MAX_REQUEST_BYTES) {
+      return NextResponse.json(
+        {
+          error: getTooLargeErrorMessage(language),
+          errorCode: "PAYLOAD_TOO_LARGE",
+        },
+        { status: 413 }
+      );
+    }
+
+    let body: {
       imageDataUrl?: unknown;
       plantName?: unknown;
       language?: unknown;
     };
+    try {
+      body = JSON.parse(rawBody) as {
+        imageDataUrl?: unknown;
+        plantName?: unknown;
+        language?: unknown;
+      };
+    } catch {
+      return NextResponse.json(
+        {
+          error:
+            language === "romanUrdu"
+              ? "Ghalat request format. Dobara koshish karein."
+              : "Invalid request payload.",
+        },
+        { status: 400 }
+      );
+    }
+
     const imageDataUrl = body.imageDataUrl;
     const userPlantName =
       typeof body.plantName === "string" ? body.plantName.trim() : "";
@@ -780,21 +866,35 @@ export async function POST(request: Request) {
       !imageDataUrl.startsWith("data:image/")
     ) {
       return NextResponse.json(
-        { error: "Please provide a valid compressed image data URL." },
+        {
+          error:
+            language === "romanUrdu"
+              ? "Baraye meharbani durust photo upload karein."
+              : "Please provide a valid image.",
+        },
         { status: 400 }
       );
     }
 
-    if (userPlantName) {
-      plantIdentification = {
-        source: "user",
-        name: userPlantName,
-      };
-    } else {
-      plantIdentification = await identifyWithPlantNet(imageDataUrl);
+    if (imageDataUrl.length > MAX_IMAGE_DATA_URL_CHARS) {
+      return NextResponse.json(
+        {
+          error: getTooLargeErrorMessage(language),
+          errorCode: "PAYLOAD_TOO_LARGE",
+        },
+        { status: 413 }
+      );
     }
 
-    const promptText = buildPrompt(plantIdentification?.name);
+    if (!userPlantName) {
+      plantNetMatch = await identifyWithPlantNet(imageDataUrl);
+    }
+
+    const promptText = buildPrompt({
+      userPlantName: userPlantName || undefined,
+      plantNetCommonName: plantNetMatch?.commonName,
+      plantNetScientificName: plantNetMatch?.scientificName,
+    });
 
     let diagnosis: DiagnosisResponse;
     try {
@@ -844,12 +944,45 @@ export async function POST(request: Request) {
       }
     }
 
-    if (plantIdentification) {
+    if (userPlantName) {
       diagnosis.plantName = {
-        en: plantIdentification.name,
-        romanUrdu: diagnosis.plantName.romanUrdu || plantIdentification.name,
+        en: userPlantName,
+        romanUrdu: diagnosis.plantName.romanUrdu || userPlantName,
       };
-      diagnosis.plantIdentification = plantIdentification;
+      diagnosis.plantIdentification = {
+        source: "user",
+        name: userPlantName,
+      };
+    } else if (plantNetMatch) {
+      const safeAiEn = isSameAsScientificName(
+        diagnosis.plantName.en,
+        plantNetMatch.scientificName
+      )
+        ? ""
+        : diagnosis.plantName.en;
+      const safeAiUrdu = isSameAsScientificName(
+        diagnosis.plantName.romanUrdu,
+        plantNetMatch.scientificName
+      )
+        ? ""
+        : diagnosis.plantName.romanUrdu;
+
+      const commonEn =
+        plantNetMatch.commonName || safeAiEn || "Unknown Plant";
+      const commonUrdu = safeAiUrdu || commonEn;
+
+      diagnosis.plantName = {
+        en: commonEn,
+        romanUrdu: commonUrdu,
+      };
+      diagnosis.plantIdentification = {
+        source: "plantnet",
+        name: commonEn,
+        ...(plantNetMatch.commonName
+          ? { commonName: plantNetMatch.commonName }
+          : {}),
+        score: plantNetMatch.score,
+      };
     } else {
       diagnosis.plantIdentification = {
         source: "nvidia",
@@ -860,13 +993,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ diagnosis });
   } catch (error) {
     if (error instanceof UpstreamBusyError) {
-      const plantNetMatch =
-        plantIdentification?.source === "plantnet" ? plantIdentification : null;
+      const busyPlantIdentification: PlantIdentification | null =
+        plantNetMatch?.commonName
+          ? {
+              source: "plantnet",
+              name: plantNetMatch.commonName,
+              commonName: plantNetMatch.commonName,
+              score: plantNetMatch.score,
+            }
+          : null;
       return NextResponse.json(
         {
-          error: getBusyErrorMessage(language, plantNetMatch?.name),
+          error: getBusyErrorMessage(language),
           errorCode: "AI_SERVICE_BUSY",
-          ...(plantNetMatch ? { plantIdentification: plantNetMatch } : {}),
+          ...(busyPlantIdentification
+            ? { plantIdentification: busyPlantIdentification }
+            : {}),
         },
         { status: error.status }
       );

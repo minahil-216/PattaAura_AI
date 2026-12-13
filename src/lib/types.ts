@@ -6,15 +6,17 @@ export interface BilingualText {
 }
 
 export interface RecommendedProduct {
-  name: string;
+  id: string;
+  name: BilingualText;
+  use: BilingualText;
+  reason: BilingualText;
+  darazKeyword: string;
   type: "fertilizer" | "medicine" | "organic";
-  usage: BilingualText;
 }
 
 export interface PlantIdentification {
   source: "plantnet" | "user" | "nvidia";
   name: string;
-  scientificName?: string;
   commonName?: string;
   score?: number;
 }

@@ -28,9 +28,22 @@ export function ImageUploader({
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isCompressing, setIsCompressing] = useState(false);
-  const [fileError, setFileError] = useState<string | null>(null);
+  const [fileErrorType, setFileErrorType] = useState<
+    "invalid_type" | "unreadable" | null
+  >(null);
 
   const isUrdu = language === "romanUrdu";
+
+  const fileError =
+    fileErrorType === "invalid_type"
+      ? isUrdu
+        ? "Baraye meharbani durust tasveer select karein (JPG, PNG, ya WebP)."
+        : "Please select a valid image file (JPG, PNG, or WebP)."
+      : fileErrorType === "unreadable"
+        ? isUrdu
+          ? "Ye photo parhi nahi ja saki. Dosri photo try karein."
+          : "This photo could not be read. Please try another one."
+        : null;
 
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -40,14 +53,10 @@ export function ImageUploader({
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
-    setFileError(null);
+    setFileErrorType(null);
 
-    if (!file.type.startsWith("image/")) {
-      setFileError(
-        isUrdu
-          ? "Baraye meharbani durust tasveer select karein (JPG, PNG, ya WebP)."
-          : "Please select a valid image file (JPG, PNG, or WebP)."
-      );
+    if (file.type && !file.type.startsWith("image/")) {
+      setFileErrorType("invalid_type");
       return;
     }
 
@@ -55,21 +64,15 @@ export function ImageUploader({
       setIsCompressing(true);
       const compressed = await compressImageStrongly(file);
       onImageReady(compressed);
-    } catch (err) {
-      setFileError(
-        err instanceof Error
-          ? err.message
-          : isUrdu
-            ? "Tasveer process nahi ho saki."
-            : "Failed to process image."
-      );
+    } catch {
+      setFileErrorType("unreadable");
     } finally {
       setIsCompressing(false);
     }
   }
 
   function handleClear() {
-    setFileError(null);
+    setFileErrorType(null);
     onImageReady(null);
     if (cameraInputRef.current) {
       cameraInputRef.current.value = "";

@@ -88,7 +88,10 @@ export default function HomePage() {
     try {
       const response = await fetch("/api/analyze", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Language": language,
+        },
         body: JSON.stringify({
           imageDataUrl: compressedImage.dataUrl,
           plantName: plantName.trim() || undefined,
@@ -96,12 +99,29 @@ export default function HomePage() {
         }),
       });
 
-      const data = (await response.json()) as {
+      const rawText = await response.text();
+      let data: {
         diagnosis?: DiagnosisResponse;
         plantIdentification?: PlantIdentification;
         error?: string;
         errorCode?: string;
-      };
+      } = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as typeof data;
+        } catch {
+          data = {};
+        }
+      }
+
+      if (response.status === 413 || data.errorCode === "PAYLOAD_TOO_LARGE") {
+        throw new Error(
+          data.error ||
+            (language === "romanUrdu"
+              ? "Ye photo tajziye ke liye bohot bari hai. Baraye meharbani koi dosri photo try karein."
+              : "This photo is too large to analyze. Please try a different photo.")
+        );
+      }
 
       if (
         data.errorCode === "AI_SERVICE_BUSY" ||
@@ -109,7 +129,8 @@ export default function HomePage() {
         response.status === 429
       ) {
         setBusyPlantIdentification(
-          data.plantIdentification?.source === "plantnet"
+          data.plantIdentification?.source === "plantnet" &&
+            data.plantIdentification.name
             ? data.plantIdentification
             : null
         );
@@ -239,20 +260,35 @@ export default function HomePage() {
             onAnalyze={handleAnalyze}
           />
 
-          {displayedError && (
-            <div className="animate-soft-fade-in rounded-3xl border border-[#f3c6cf] bg-[#fff2f4] px-5 py-4 text-sm text-[#8e2a3f] shadow-sm">
-              <p>{displayedError}</p>
-              {isBusyError && busyPlantIdentification && (
-                <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#cde3d2] bg-[#eff8f1] px-3.5 py-1.5 text-xs font-medium text-[#27543a]">
-                  {isUrdu
-                    ? `Pl@ntNet se shanakht shuda poda: ${busyPlantIdentification.name}`
-                    : `Pl@ntNet identified plant: ${busyPlantIdentification.name}`}
+          {isBusyError && busyPlantIdentification ? (
+            <section className="animate-soft-fade-in rounded-[28px] border border-[#d6e7d9] bg-white/95 p-5 shadow-[0_12px_34px_rgba(45,90,63,0.06)] sm:p-7">
+              <div className="space-y-2">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#3a7051]">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#e5f3e8] text-[#2d6244]">
+                    <Leaf className="h-3.5 w-3.5" />
+                  </span>
+                  <span>
+                    {isUrdu ? "Shanakht Shuda Poda" : "Identified Plant"}
+                  </span>
+                </div>
+                <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#1e3d2b] sm:text-3xl">
+                  {busyPlantIdentification.name}
                   {typeof busyPlantIdentification.score === "number"
-                    ? ` (${busyPlantIdentification.score}%)`
+                    ? ` · ${busyPlantIdentification.score}%`
                     : ""}
-                </p>
-              )}
-            </div>
+                </h2>
+              </div>
+
+              <div className="mt-4 rounded-2xl border border-[#f3c6cf] bg-[#fff2f4] px-4 py-3 text-sm text-[#8e2a3f]">
+                <p>{displayedError}</p>
+              </div>
+            </section>
+          ) : (
+            displayedError && (
+              <div className="animate-soft-fade-in rounded-3xl border border-[#f3c6cf] bg-[#fff2f4] px-5 py-4 text-sm text-[#8e2a3f] shadow-sm">
+                <p>{displayedError}</p>
+              </div>
+            )
           )}
 
           {diagnosis && (

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { BilingualBlock } from "./BilingualBlock";
 import { CareScheduleCard } from "./CareScheduleCard";
+import { buildDarazSearchUrl } from "@/lib/products";
 import type { NewPlantInput } from "@/lib/storage";
 import type { DiagnosisResponse, LanguageMode } from "@/lib/types";
 import {
@@ -53,15 +54,33 @@ export function DiagnosisResult({
   const confidenceLabel =
     diagnosis.confidenceLevel === "high"
       ? isUrdu
-        ? "Zyada Yaqeen"
-        : "High Confidence"
+        ? "Zyada yaqeen"
+        : "High confidence"
       : diagnosis.confidenceLevel === "medium"
         ? isUrdu
-          ? "Darmiyana Yaqeen"
-          : "Medium Confidence"
+          ? "Darmiyana yaqeen"
+          : "Medium confidence"
         : isUrdu
-          ? "Kam Yaqeen"
-          : "Low Confidence";
+          ? "Kam yaqeen"
+          : "Low confidence";
+
+  const issueStatusLabel = diagnosis.isHealthy
+    ? isUrdu
+      ? "Koi masla nahi mila"
+      : "No issue detected"
+    : isUrdu
+      ? "Masla mila"
+      : "Issue detected";
+
+  const displayPlantName = isUrdu
+    ? diagnosis.plantName.romanUrdu
+    : diagnosis.plantName.en;
+
+  const identificationScore =
+    diagnosis.plantIdentification?.source === "plantnet" &&
+    typeof diagnosis.plantIdentification.score === "number"
+      ? diagnosis.plantIdentification.score
+      : null;
 
   if (isLowConfidence) {
     return (
@@ -112,74 +131,43 @@ export function DiagnosisResult({
     <div className="animate-soft-fade-in space-y-5">
       {/* Header + Condition Highlight Card */}
       <section className="rounded-[28px] border border-[#d6e7d9] bg-white/95 p-5 shadow-[0_12px_34px_rgba(45,90,63,0.06)] sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#3a7051]">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#e5f3e8] text-[#2d6244]">
-                <Leaf className="h-3.5 w-3.5" />
-              </span>
-              <span>{isUrdu ? "Shanakht Shuda Poda" : "Identified Plant"}</span>
-            </div>
-            <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#1e3d2b] sm:text-3xl">
-              {isUrdu ? diagnosis.plantName.romanUrdu : diagnosis.plantName.en}{" "}
-              🌿
-            </h2>
-
-            {diagnosis.plantIdentification?.source === "plantnet" &&
-              typeof diagnosis.plantIdentification.score === "number" && (
-                <p className="inline-flex items-center gap-1.5 rounded-full border border-[#cce4d0] bg-[#eff8f1] px-3 py-1 text-xs font-medium text-[#27543a]">
-                  Pl@ntNet: {diagnosis.plantIdentification.name} (
-                  {diagnosis.plantIdentification.score}%)
-                </p>
-              )}
-
-            {diagnosis.plantIdentification?.source === "user" && (
-              <p className="inline-flex items-center gap-1.5 rounded-full border border-[#f5d5df] bg-[#fff4f6] px-3 py-1 text-xs font-medium text-[#8a3f54]">
-                {isUrdu
-                  ? `Aapka likha hua naam: ${diagnosis.plantIdentification.name}`
-                  : `Plant name entered by you: ${diagnosis.plantIdentification.name}`}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
-            <span
-              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold ${confidenceBadgeClasses}`}
-            >
-              {diagnosis.confidence}% · {confidenceLabel}
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#3a7051]">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#e5f3e8] text-[#2d6244]">
+              <Leaf className="h-3.5 w-3.5" />
             </span>
-
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
-                diagnosis.isHealthy
-                  ? "border-[#bfe0c6] bg-[#e5f4e8] text-[#1f5133]"
-                  : "border-[#f3c6d0] bg-[#fcebef] text-[#943147]"
-              }`}
-            >
-              {diagnosis.isHealthy ? (
-                <>
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {isUrdu ? "Sehatmand" : "Healthy"}
-                </>
-              ) : (
-                <>
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  {isUrdu ? "Masla Mila" : "Issue Detected"}
-                </>
-              )}
-            </span>
+            <span>{isUrdu ? "Shanakht Shuda Poda" : "Identified Plant"}</span>
           </div>
+          <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#1e3d2b] sm:text-3xl">
+            {displayPlantName}
+            {identificationScore !== null ? ` · ${identificationScore}%` : ""}
+          </h2>
         </div>
 
         {/* Highlighted Condition Card */}
         <div className="mt-5 rounded-3xl border border-[#cce3d0] bg-gradient-to-br from-[#eff8f0] to-[#f8fcf6] p-4 sm:p-5">
-          <div className="mb-2 flex items-center gap-2.5 text-[#27543a]">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#35684b] shadow-sm">
-              <Stethoscope className="h-4 w-4" />
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 text-[#27543a]">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#35684b] shadow-sm">
+                <Stethoscope className="h-4 w-4" />
+              </div>
+              <h3 className="font-serif text-base font-semibold">
+                {isUrdu ? "Bimari ya Halat 🩺" : "Condition 🩺"}
+              </h3>
             </div>
-            <h3 className="font-serif text-base font-semibold">
-              {isUrdu ? "Bimari ya Halat 🩺" : "Condition 🩺"}
-            </h3>
+
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${confidenceBadgeClasses}`}
+            >
+              {diagnosis.isHealthy ? (
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              ) : (
+                <ShieldAlert className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {diagnosis.confidence}% · {confidenceLabel} · {issueStatusLabel}
+              </span>
+            </span>
           </div>
           <BilingualBlock
             text={diagnosis.diseaseOrCondition}
@@ -221,28 +209,41 @@ export function DiagnosisResult({
           </div>
 
           <div className="space-y-3">
-            {diagnosis.fertilizerOrMedicine.map((item, idx) => {
-              const darazUrl = `https://www.daraz.pk/catalog/?q=${encodeURIComponent(item.name.trim())}`;
+            {diagnosis.fertilizerOrMedicine.map((item) => {
+              const darazUrl = buildDarazSearchUrl(item.darazKeyword);
+              const productName = isUrdu ? item.name.romanUrdu : item.name.en;
+              const productUse = isUrdu ? item.use.romanUrdu : item.use.en;
+              const productReason = isUrdu
+                ? item.reason.romanUrdu
+                : item.reason.en;
+              const showDistinctReason =
+                productReason.trim().toLowerCase() !==
+                productUse.trim().toLowerCase();
 
               return (
                 <div
-                  key={`${item.name}-${idx}`}
+                  key={item.id}
                   className="flex flex-col gap-3 rounded-3xl border border-[#f2dfd4] bg-[#fffaf5] p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-[#1e3d2b]">
-                        {item.name}
+                        {productName}
                       </span>
                       <span className="rounded-full border border-[#f5d2dc] bg-[#fff1f4] px-2.5 py-0.5 text-xs font-medium text-[#8a3f54]">
                         {formatProductTypeLabel(item.type, language)}
                       </span>
                     </div>
-                    <BilingualBlock
-                      text={item.usage}
-                      mode={language}
-                      className="text-sm text-[#4a5f52]"
-                    />
+                    <p className="text-sm leading-relaxed text-[#3b5244]">
+                      {productUse}
+                    </p>
+                    {showDistinctReason && (
+                      <BilingualBlock
+                        text={item.reason}
+                        mode={language}
+                        className="text-xs text-[#5b7163]"
+                      />
+                    )}
                   </div>
 
                   <a
@@ -262,6 +263,12 @@ export function DiagnosisResult({
               );
             })}
           </div>
+
+          <p className="mt-3 text-xs text-[#6a7d70]">
+            {isUrdu
+              ? "Daraz par dastiyabi aur qeematein badal sakti hain."
+              : "Availability and prices on Daraz can change."}
+          </p>
         </section>
       )}
 
@@ -297,9 +304,7 @@ export function DiagnosisResult({
       </section>
 
       <CareScheduleCard
-        initialPlantName={
-          diagnosis.plantIdentification?.name || diagnosis.plantName.en
-        }
+        initialPlantName={displayPlantName}
         language={language}
         onSavePlant={onSavePlant}
       />
