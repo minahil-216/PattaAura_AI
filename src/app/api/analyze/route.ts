@@ -48,25 +48,33 @@ interface PromptPlantContext {
   plantNetScientificName?: string;
 }
 
-function buildPrompt(context: PromptPlantContext): string {
+function buildPrompt(
+  context: PromptPlantContext,
+  language: LanguageMode
+): string {
   let plantContext: string;
   if (context.userPlantName) {
-    plantContext = `The user identified this plant as "${context.userPlantName}". Diagnose the disease or condition for "${context.userPlantName}" only, set "plantName.en" to "${context.userPlantName}", and provide a natural Roman Urdu common name in "plantName.romanUrdu".`;
+    plantContext = `The user identified this plant as "${context.userPlantName}". Diagnose the disease or condition for "${context.userPlantName}" only. Set "plantName.en" to the English common name (or "${context.userPlantName}"), and set "plantName.ur" to its natural common name in Urdu script (اردو رسم الخط, e.g. "ٹماٹر", "گلاب", "ایلیفینٹ بش"; NEVER Roman Urdu). If no Urdu name exists, use the English common name.`;
   } else if (context.plantNetCommonName) {
     plantContext = `The plant in this photo has been identified as "${context.plantNetCommonName}"${
       context.plantNetScientificName
         ? ` (species reference: "${context.plantNetScientificName}")`
         : ""
-    }. Diagnose the disease or condition for this plant, set "plantName.en" to "${context.plantNetCommonName}", and provide a natural Roman Urdu common name in "plantName.romanUrdu".`;
+    }. Diagnose the disease or condition for this plant, set "plantName.en" to "${context.plantNetCommonName}", and provide its natural common name in Urdu script in "plantName.ur" (for example, "ایلیفینٹ بش" for Elephant Bush; NEVER Roman Urdu and NEVER English unless no Urdu name or transliteration is possible, in which case fall back to "${context.plantNetCommonName}").`;
   } else if (context.plantNetScientificName) {
-    plantContext = `The plant in this photo belongs to the species "${context.plantNetScientificName}". Diagnose its disease or condition, and provide ONLY its common everyday name in "plantName.en" and "plantName.romanUrdu". NEVER output "${context.plantNetScientificName}" or any Latin/scientific name.`;
+    plantContext = `The plant in this photo belongs to the species "${context.plantNetScientificName}". Diagnose its disease or condition, and provide ONLY its common everyday name in "plantName.en" (English) and "plantName.ur" (Urdu script, e.g. "ایلیفینٹ بش"; NEVER Roman Urdu). NEVER output "${context.plantNetScientificName}" or any Latin/scientific name. If no Urdu name is possible, put the English common name in "plantName.ur".`;
   } else {
-    plantContext = `Identify the plant using ONLY its common everyday name (never use a Latin/scientific name) and diagnose its disease or condition from the photo.`;
+    plantContext = `Identify the plant using ONLY its common everyday name (never use a Latin/scientific name) in "plantName.en" (English) and "plantName.ur" (Urdu script, e.g. "ایلیفینٹ بش"; NEVER Roman Urdu), and diagnose its disease or condition from the photo. If no Urdu name is possible, put the English common name in "plantName.ur".`;
   }
 
   const catalogText = PRODUCT_CATALOG.map(
     (item) => `- "${item.id}": ${item.use.en}`
   ).join("\n");
+
+  const languageRule =
+    language === "ur"
+      ? `2. IMPORTANT — Selected language is Urdu ("ur"): Write EVERY "ur" field ("plantName.ur", "diseaseOrCondition.ur", "treatment.ur", "fertilizerOrMedicine[].reason.ur", and "whatWillImprove.ur") strictly in real, natural Urdu script (اردو رسم الخط، مثلاً "ایلیفینٹ بش" یا "پتوں پر فنگس کا اثر ہے"). NEVER use Roman Urdu (Urdu in Latin script) and NEVER mix English words into "ur" fields. Also provide the English equivalent in "en" fields.`
+      : `2. Provide every text field in both English ("en") and natural Urdu script ("ur", e.g. "ایلیفینٹ بش"). NEVER use Roman Urdu anywhere.`;
 
   return `You are PattaAura AI, a plant & leaf disease detection assistant.
 ${plantContext}
@@ -77,25 +85,25 @@ ${catalogText}
 
 Rules:
 1. If the photo is NOT a plant/leaf, or is too blurry, dark, or unclear to diagnose reliably, set "isPlantOrLeaf" accordingly and set "confidence" below 50.
-2. Provide every text field in both English ("en") and natural Roman Urdu ("romanUrdu").
+${languageRule}
 3. Never include scientific/Latin plant names anywhere in your JSON output; always use common everyday plant names.
-4. For "fertilizerOrMedicine", choose ONLY product IDs from the Allowed Product Catalog above (maximum 3 items), each with a short "reason" in both languages explaining why it fits. Never invent or name any other product, brand, or chemical.
+4. For "fertilizerOrMedicine", choose ONLY product IDs from the Allowed Product Catalog above (maximum 3 items), each with a short "reason" in both "en" (English) and "ur" (pure Urdu script, no Roman Urdu or English) explaining why it fits. Never invent or name any other product, brand, or chemical.
 5. If no catalog product is needed or appropriate (for example overwatering, root rot, heat/sun stress, or a healthy plant), return "fertilizerOrMedicine": [] and provide care advice in "treatment" (such as stopping watering, improving drainage, and removing damaged leaves).
 6. Return this exact JSON structure:
 {
   "isPlantOrLeaf": true,
-  "plantName": { "en": "...", "romanUrdu": "..." },
-  "diseaseOrCondition": { "en": "...", "romanUrdu": "..." },
+  "plantName": { "en": "Elephant Bush", "ur": "ایلیفینٹ بش" },
+  "diseaseOrCondition": { "en": "...", "ur": "..." },
   "isHealthy": false,
   "confidence": 85,
-  "treatment": { "en": "...", "romanUrdu": "..." },
+  "treatment": { "en": "...", "ur": "..." },
   "fertilizerOrMedicine": [
     {
       "id": "neem-oil",
-      "reason": { "en": "...", "romanUrdu": "..." }
+      "reason": { "en": "...", "ur": "..." }
     }
   ],
-  "whatWillImprove": { "en": "...", "romanUrdu": "..." }
+  "whatWillImprove": { "en": "...", "ur": "..." }
 }`;
 }
 
@@ -172,21 +180,19 @@ class UpstreamBusyError extends Error {
 }
 
 function getBusyErrorMessage(language: LanguageMode): string {
-  return language === "romanUrdu"
-    ? "AI service is waqt masroof hai, baraye meharbani kuch minute baad dobara koshish karein."
+  return language === "ur"
+    ? "اے آئی سروس اس وقت مصروف ہے، براہِ کرم چند منٹ بعد دوبارہ کوشش کریں۔"
     : "The AI service is busy right now, please try again in a few minutes.";
 }
 
 function getTooLargeErrorMessage(language: LanguageMode): string {
-  return language === "romanUrdu"
-    ? "Ye photo tajziye ke liye bohot bari hai. Baraye meharbani koi dosri photo try karein."
+  return language === "ur"
+    ? "یہ تصویر تجزیے کے لیے بہت بڑی ہے۔ براہِ کرم کوئی دوسری تصویر آزمائیں۔"
     : "This photo is too large to analyze. Please try a different photo.";
 }
 
 function getLanguageFromHeader(request: Request): LanguageMode {
-  return request.headers.get("x-language") === "romanUrdu"
-    ? "romanUrdu"
-    : "en";
+  return request.headers.get("x-language") === "ur" ? "ur" : "en";
 }
 
 interface PlantNetMatch {
@@ -792,6 +798,20 @@ function isSameAsScientificName(
   return candidate.trim().toLowerCase() === scientificName.trim().toLowerCase();
 }
 
+function isInvalidUrduPlantName(
+  candidate: string | undefined,
+  scientificName?: string
+): boolean {
+  if (!candidate) return true;
+  const trimmed = candidate.trim();
+  if (!trimmed || trimmed === "نامعلوم پودا") return true;
+  if (trimmed.toLowerCase() === "unknown plant") return true;
+  if (scientificName && isSameAsScientificName(trimmed, scientificName)) {
+    return true;
+  }
+  return false;
+}
+
 export async function POST(request: Request) {
   let language: LanguageMode = getLanguageFromHeader(request);
   let plantNetMatch: PlantNetMatch | null = null;
@@ -802,7 +822,9 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "NVIDIA_API_KEY is not configured. Please add your key to .env.local and restart the server.",
+            language === "ur"
+              ? "اے آئی سروس ترتیب نہیں دی گئی۔ براہِ کرم سرور کی ترتیب چیک کریں۔"
+              : "NVIDIA_API_KEY is not configured. Please add your key to .env.local and restart the server.",
         },
         { status: 500 }
       );
@@ -848,8 +870,8 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            language === "romanUrdu"
-              ? "Ghalat request format. Dobara koshish karein."
+            language === "ur"
+              ? "غلط درخواست۔ براہِ کرم دوبارہ کوشش کریں۔"
               : "Invalid request payload.",
         },
         { status: 400 }
@@ -859,7 +881,7 @@ export async function POST(request: Request) {
     const imageDataUrl = body.imageDataUrl;
     const userPlantName =
       typeof body.plantName === "string" ? body.plantName.trim() : "";
-    language = body.language === "romanUrdu" ? "romanUrdu" : "en";
+    language = body.language === "ur" ? "ur" : "en";
 
     if (
       typeof imageDataUrl !== "string" ||
@@ -868,8 +890,8 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            language === "romanUrdu"
-              ? "Baraye meharbani durust photo upload karein."
+            language === "ur"
+              ? "براہِ کرم درست تصویر اپ لوڈ کریں۔"
               : "Please provide a valid image.",
         },
         { status: 400 }
@@ -890,11 +912,14 @@ export async function POST(request: Request) {
       plantNetMatch = await identifyWithPlantNet(imageDataUrl);
     }
 
-    const promptText = buildPrompt({
-      userPlantName: userPlantName || undefined,
-      plantNetCommonName: plantNetMatch?.commonName,
-      plantNetScientificName: plantNetMatch?.scientificName,
-    });
+    const promptText = buildPrompt(
+      {
+        userPlantName: userPlantName || undefined,
+        plantNetCommonName: plantNetMatch?.commonName,
+        plantNetScientificName: plantNetMatch?.scientificName,
+      },
+      language
+    );
 
     let diagnosis: DiagnosisResponse;
     try {
@@ -945,13 +970,21 @@ export async function POST(request: Request) {
     }
 
     if (userPlantName) {
+      const commonEn =
+        diagnosis.plantName.en && diagnosis.plantName.en !== "Unknown Plant"
+          ? diagnosis.plantName.en
+          : userPlantName;
+      const commonUr = !isInvalidUrduPlantName(diagnosis.plantName.ur)
+        ? diagnosis.plantName.ur
+        : userPlantName;
+
       diagnosis.plantName = {
-        en: userPlantName,
-        romanUrdu: diagnosis.plantName.romanUrdu || userPlantName,
+        en: commonEn,
+        ur: commonUr,
       };
       diagnosis.plantIdentification = {
         source: "user",
-        name: userPlantName,
+        name: language === "ur" ? commonUr : commonEn,
       };
     } else if (plantNetMatch) {
       const safeAiEn = isSameAsScientificName(
@@ -960,33 +993,46 @@ export async function POST(request: Request) {
       )
         ? ""
         : diagnosis.plantName.en;
-      const safeAiUrdu = isSameAsScientificName(
-        diagnosis.plantName.romanUrdu,
+      const safeAiUr = isInvalidUrduPlantName(
+        diagnosis.plantName.ur,
         plantNetMatch.scientificName
       )
         ? ""
-        : diagnosis.plantName.romanUrdu;
+        : diagnosis.plantName.ur;
 
       const commonEn =
-        plantNetMatch.commonName || safeAiEn || "Unknown Plant";
-      const commonUrdu = safeAiUrdu || commonEn;
+        plantNetMatch.commonName ||
+        (safeAiEn && safeAiEn !== "Unknown Plant" ? safeAiEn : "") ||
+        "Unknown Plant";
+      const commonUr =
+        safeAiUr || (commonEn !== "Unknown Plant" ? commonEn : "نامعلوم پودا");
 
       diagnosis.plantName = {
         en: commonEn,
-        romanUrdu: commonUrdu,
+        ur: commonUr,
       };
       diagnosis.plantIdentification = {
         source: "plantnet",
-        name: commonEn,
+        name: language === "ur" ? commonUr : commonEn,
         ...(plantNetMatch.commonName
           ? { commonName: plantNetMatch.commonName }
           : {}),
         score: plantNetMatch.score,
       };
     } else {
+      if (
+        isInvalidUrduPlantName(diagnosis.plantName.ur) &&
+        diagnosis.plantName.en &&
+        diagnosis.plantName.en !== "Unknown Plant"
+      ) {
+        diagnosis.plantName.ur = diagnosis.plantName.en;
+      }
       diagnosis.plantIdentification = {
         source: "nvidia",
-        name: diagnosis.plantName.en,
+        name:
+          language === "ur"
+            ? diagnosis.plantName.ur
+            : diagnosis.plantName.en,
       };
     }
 
@@ -1013,17 +1059,37 @@ export async function POST(request: Request) {
         { status: error.status }
       );
     }
-    if (
-      error instanceof RetryableDiagnosisError ||
-      error instanceof UpstreamHttpError
-    ) {
+    if (error instanceof RetryableDiagnosisError) {
+      console.error("[PattaAura /api/analyze] Retryable error:", error.message);
       return NextResponse.json(
-        { error: error.message },
+        {
+          error:
+            language === "ur"
+              ? "اے آئی کا جواب درست طریقے سے پڑھا نہیں جا سکا۔ براہِ کرم دوبارہ کوشش کریں۔"
+              : error.message,
+        },
         { status: error.status }
       );
     }
+    if (error instanceof UpstreamHttpError) {
+      console.error("[PattaAura /api/analyze] Upstream error:", error.message);
+      return NextResponse.json(
+        {
+          error:
+            language === "ur"
+              ? "تصویر کا تجزیہ نہیں ہو سکا۔ براہِ کرم دوبارہ کوشش کریں۔"
+              : error.message,
+        },
+        { status: error.status }
+      );
+    }
+    console.error("[PattaAura /api/analyze] Unexpected error:", error);
     const message =
-      error instanceof Error ? error.message : "Unexpected analysis error.";
+      language === "ur"
+        ? "تجزیے کے دوران غیر متوقع مسئلہ پیش آیا۔ براہِ کرم دوبارہ کوشش کریں۔"
+        : error instanceof Error
+          ? error.message
+          : "Unexpected analysis error.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

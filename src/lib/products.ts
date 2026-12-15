@@ -27,11 +27,11 @@ export const PRODUCT_CATALOG: readonly CatalogProduct[] = [
     id: "neem-oil",
     name: {
       en: "Neem Oil for Plants",
-      romanUrdu: "Podon ke liye Neem Oil",
+      ur: "نیم کا تیل",
     },
     use: {
       en: "Helps control fungus, mites, aphids, and whiteflies.",
-      romanUrdu: "Fungus, mites, aphids aur whitefly ko rokne ke liye.",
+      ur: "فنگس، مائٹس، افڈز اور سفید مکھی کو روکنے میں مددگار۔",
     },
     darazKeyword: "neem oil for plants",
     type: "organic",
@@ -40,11 +40,11 @@ export const PRODUCT_CATALOG: readonly CatalogProduct[] = [
     id: "npk-20-20-20",
     name: {
       en: "NPK 20-20-20 Fertilizer",
-      romanUrdu: "NPK 20-20-20 Khad",
+      ur: "این پی کے 20-20-20 کھاد",
     },
     use: {
       en: "All-purpose feeding for weak plant growth.",
-      romanUrdu: "Kamzor nashonuma ke liye mutawazan aam khad.",
+      ur: "کمزور نشوونما کے لیے متوازن عام کھاد۔",
     },
     darazKeyword: "npk 20-20-20 fertilizer",
     type: "fertilizer",
@@ -53,11 +53,11 @@ export const PRODUCT_CATALOG: readonly CatalogProduct[] = [
     id: "npk-12-61-0",
     name: {
       en: "NPK 12-61-0 Fertilizer",
-      romanUrdu: "NPK 12-61-0 Khad",
+      ur: "این پی کے 12-61-0 کھاد",
     },
     use: {
       en: "Supports roots, seedlings, and recovery after stress.",
-      romanUrdu: "Jaron, naye podon aur dabao ke baad bahali ke liye.",
+      ur: "جڑوں، نئے پودوں اور دباؤ کے بعد بحالی کے لیے۔",
     },
     darazKeyword: "npk 12-61-0 fertilizer",
     type: "fertilizer",
@@ -66,11 +66,11 @@ export const PRODUCT_CATALOG: readonly CatalogProduct[] = [
     id: "npk-5-15-45",
     name: {
       en: "NPK 5-15-45 Fertilizer",
-      romanUrdu: "NPK 5-15-45 Khad",
+      ur: "این پی کے 5-15-45 کھاد",
     },
     use: {
       en: "Promotes flowering and fruiting.",
-      romanUrdu: "Phool aur phal lagne ko behtar banane ke liye.",
+      ur: "پھول اور پھل لگنے کو بہتر بنانے کے لیے۔",
     },
     darazKeyword: "npk 5-15-45 fertilizer",
     type: "fertilizer",
@@ -79,11 +79,11 @@ export const PRODUCT_CATALOG: readonly CatalogProduct[] = [
     id: "sop-potash",
     name: {
       en: "SOP Potash Fertilizer",
-      romanUrdu: "SOP Potash Khad",
+      ur: "ایس او پی پوٹاش کھاد",
     },
     use: {
       en: "Supports healthy flowering and fruiting.",
-      romanUrdu: "Phoolon aur phalon ki behtari ke liye.",
+      ur: "صحت مند پھولوں اور پھلوں کی بہتری کے لیے۔",
     },
     darazKeyword: "sop potash fertilizer",
     type: "fertilizer",
@@ -92,11 +92,11 @@ export const PRODUCT_CATALOG: readonly CatalogProduct[] = [
     id: "seaweed-liquid",
     name: {
       en: "Seaweed Liquid Fertilizer",
-      romanUrdu: "Seaweed Liquid Khad",
+      ur: "سی ویڈ مائع کھاد",
     },
     use: {
       en: "Boosts general plant health and stress recovery.",
-      romanUrdu: "Pode ki aam sehat aur dabao se bahali ke liye.",
+      ur: "پودے کی عمومی صحت اور دباؤ سے بحالی کے لیے۔",
     },
     darazKeyword: "seaweed liquid fertilizer",
     type: "organic",
@@ -105,11 +105,11 @@ export const PRODUCT_CATALOG: readonly CatalogProduct[] = [
     id: "epsom-salt",
     name: {
       en: "Epsom Salt for Plants",
-      romanUrdu: "Podon ke liye Epsom Salt",
+      ur: "ایپسم سالٹ",
     },
     use: {
       en: "Helps fix yellow leaves caused by magnesium deficiency.",
-      romanUrdu: "Magnesium ki kami se peele patton ke ilaj ke liye.",
+      ur: "میگنیشیم کی کمی سے پیلے پتوں کے علاج کے لیے۔",
     },
     darazKeyword: "epsom salt for plants",
     type: "fertilizer",
@@ -118,11 +118,11 @@ export const PRODUCT_CATALOG: readonly CatalogProduct[] = [
     id: "bone-meal",
     name: {
       en: "Bone Meal Fertilizer",
-      romanUrdu: "Bone Meal Khad",
+      ur: "ہڈیوں کا چورا (بون میل)",
     },
     use: {
       en: "Slow-release nutrition for strong roots and flowers.",
-      romanUrdu: "Mazboot jaron aur phoolon ke liye ahista asar karne wali khad.",
+      ur: "مضبوط جڑوں اور پھولوں کے لیے آہستہ اثر کرنے والی کھاد۔",
     },
     darazKeyword: "bone meal fertilizer",
     type: "organic",
@@ -131,11 +131,11 @@ export const PRODUCT_CATALOG: readonly CatalogProduct[] = [
     id: "neem-cake",
     name: {
       en: "Neem Cake (Khali) Fertilizer",
-      romanUrdu: "Neem Khali Khad",
+      ur: "نیم کی کھلی",
     },
     use: {
       en: "Organic feeding that helps protect against soil pests.",
-      romanUrdu: "Qudrati khad jo mitti ke keeron se bhi bachati hai.",
+      ur: "قدرتی کھاد جو مٹی کے کیڑوں سے بھی بچاتی ہے۔",
     },
     darazKeyword: "neem cake khali fertilizer",
     type: "organic",

@@ -7,6 +7,40 @@ body {
   background-color: #faf5eb;
 }
 
+html[lang="ur"] body {
+  font-family: var(--font-urdu), "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", Tahoma, sans-serif;
+  line-height: 2;
+}
+
+html[lang="ur"] .font-serif,
+html[lang="ur"] .font-sans {
+  font-family: var(--font-urdu), "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", Tahoma, sans-serif;
+}
+
+html[lang="ur"] p,
+html[lang="ur"] h1,
+html[lang="ur"] h2,
+html[lang="ur"] h3,
+html[lang="ur"] h4,
+html[lang="ur"] label,
+html[lang="ur"] span,
+html[lang="ur"] button,
+html[lang="ur"] a,
+html[lang="ur"] input {
+  line-height: 2;
+}
+
+html[lang="ur"] *,
+html[lang="ur"] *::before,
+html[lang="ur"] *::after {
+  letter-spacing: 0 !important;
+}
+
+html[lang="ur"] .font-latin-ui {
+  font-family: var(--font-sans), system-ui, sans-serif !important;
+  line-height: 1.5 !important;
+}
+
 @keyframes gentle-float {
   0%,
   100% {

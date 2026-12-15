@@ -37,7 +37,7 @@ export function DiagnosisResult({
   onRetry,
   onSavePlant,
 }: DiagnosisResultProps) {
-  const isUrdu = language === "romanUrdu";
+  const isUrdu = language === "ur";
 
   const isLowConfidence =
     !diagnosis.isPlantOrLeaf ||
@@ -54,26 +54,26 @@ export function DiagnosisResult({
   const confidenceLabel =
     diagnosis.confidenceLevel === "high"
       ? isUrdu
-        ? "Zyada yaqeen"
+        ? "زیادہ اعتماد"
         : "High confidence"
       : diagnosis.confidenceLevel === "medium"
         ? isUrdu
-          ? "Darmiyana yaqeen"
+          ? "درمیانہ اعتماد"
           : "Medium confidence"
         : isUrdu
-          ? "Kam yaqeen"
+          ? "کم اعتماد"
           : "Low confidence";
 
   const issueStatusLabel = diagnosis.isHealthy
     ? isUrdu
-      ? "Koi masla nahi mila"
+      ? "کوئی مسئلہ نہیں ملا"
       : "No issue detected"
     : isUrdu
-      ? "Masla mila"
+      ? "مسئلہ ملا"
       : "Issue detected";
 
   const displayPlantName = isUrdu
-    ? diagnosis.plantName.romanUrdu
+    ? diagnosis.plantName.ur
     : diagnosis.plantName.en;
 
   const identificationScore =
@@ -93,19 +93,26 @@ export function DiagnosisResult({
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="font-serif text-xl font-semibold text-[#783c17]">
                 {isUrdu
-                  ? "Yaqeen nahi hai, baraye meharbani wazeh tasveer upload karein 📸"
+                  ? "یقین نہیں ہے، براہِ کرم واضح تصویر اپ لوڈ کریں 📸"
                   : "Not sure, please upload a clearer photo 📸"}
               </h2>
               <span
                 className={`rounded-full border px-3 py-1 text-xs font-semibold ${confidenceBadgeClasses}`}
               >
-                {diagnosis.confidence}% · {confidenceLabel}
+                <span dir="ltr" className="inline-block">
+                  {diagnosis.confidence}%
+                </span>{" "}
+                · {confidenceLabel}
               </span>
             </div>
 
-            <p className="text-sm leading-relaxed text-[#7c4d2d]">
+            <p
+              className={`text-sm text-[#7c4d2d] ${
+                isUrdu ? "leading-[2]" : "leading-relaxed"
+              }`}
+            >
               {isUrdu
-                ? "Achay nateeje ke liye roshni mein pattay ke bilkul qareeb se saaf aur focus tasveer lein."
+                ? "بہتر نتیجے کے لیے قدرتی روشنی میں پتے کے بالکل قریب سے صاف اور واضح تصویر لیں۔"
                 : "Try taking a sharp close-up photo of the leaf or plant in bright, even natural light."}
             </p>
 
@@ -115,7 +122,7 @@ export function DiagnosisResult({
               className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-r from-[#d9754f] to-[#c96244] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:from-[#c86642] hover:to-[#b95539]"
             >
               <RotateCcw className="h-4 w-4" />
-              {isUrdu ? "Saaf Tasveer Upload Karein" : "Upload Clearer Photo"}
+              {isUrdu ? "واضح تصویر اپ لوڈ کریں" : "Upload Clearer Photo"}
             </button>
           </div>
         </div>
@@ -136,11 +143,18 @@ export function DiagnosisResult({
             <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#e5f3e8] text-[#2d6244]">
               <Leaf className="h-3.5 w-3.5" />
             </span>
-            <span>{isUrdu ? "Shanakht Shuda Poda" : "Identified Plant"}</span>
+            <span>{isUrdu ? "شناخت شدہ پودا" : "Identified Plant"}</span>
           </div>
           <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#1e3d2b] sm:text-3xl">
             {displayPlantName}
-            {identificationScore !== null ? ` · ${identificationScore}%` : ""}
+            {identificationScore !== null && (
+              <>
+                {" · "}
+                <span dir="ltr" className="inline-block">
+                  {identificationScore}%
+                </span>
+              </>
+            )}
           </h2>
         </div>
 
@@ -152,7 +166,7 @@ export function DiagnosisResult({
                 <Stethoscope className="h-4 w-4" />
               </div>
               <h3 className="font-serif text-base font-semibold">
-                {isUrdu ? "Bimari ya Halat 🩺" : "Condition 🩺"}
+                {isUrdu ? "بیماری یا حالت 🩺" : "Condition 🩺"}
               </h3>
             </div>
 
@@ -165,7 +179,10 @@ export function DiagnosisResult({
                 <ShieldAlert className="h-3.5 w-3.5" />
               )}
               <span>
-                {diagnosis.confidence}% · {confidenceLabel} · {issueStatusLabel}
+                <span dir="ltr" className="inline-block">
+                  {diagnosis.confidence}%
+                </span>{" "}
+                · {confidenceLabel} · {issueStatusLabel}
               </span>
             </span>
           </div>
@@ -184,7 +201,7 @@ export function DiagnosisResult({
             <Sparkles className="h-4 w-4" />
           </div>
           <h3 className="font-serif text-lg font-semibold text-[#1e3d2b]">
-            {isUrdu ? "Ilaj aur Dekhbhal 💚" : "Treatment 💚"}
+            {isUrdu ? "علاج اور دیکھ بھال 💚" : "Treatment 💚"}
           </h3>
         </div>
         <BilingualBlock
@@ -203,7 +220,7 @@ export function DiagnosisResult({
             </div>
             <h3 className="font-serif text-lg font-semibold text-[#1e3d2b]">
               {isUrdu
-                ? "Tajweez Shuda Khad ya Dawai 🧪"
+                ? "تجویز کردہ کھاد یا دوائی 🧪"
                 : "Recommended Products 🧪"}
             </h3>
           </div>
@@ -211,11 +228,9 @@ export function DiagnosisResult({
           <div className="space-y-3">
             {diagnosis.fertilizerOrMedicine.map((item) => {
               const darazUrl = buildDarazSearchUrl(item.darazKeyword);
-              const productName = isUrdu ? item.name.romanUrdu : item.name.en;
-              const productUse = isUrdu ? item.use.romanUrdu : item.use.en;
-              const productReason = isUrdu
-                ? item.reason.romanUrdu
-                : item.reason.en;
+              const productName = isUrdu ? item.name.ur : item.name.en;
+              const productUse = isUrdu ? item.use.ur : item.use.en;
+              const productReason = isUrdu ? item.reason.ur : item.reason.en;
               const showDistinctReason =
                 productReason.trim().toLowerCase() !==
                 productUse.trim().toLowerCase();
@@ -234,7 +249,11 @@ export function DiagnosisResult({
                         {formatProductTypeLabel(item.type, language)}
                       </span>
                     </div>
-                    <p className="text-sm leading-relaxed text-[#3b5244]">
+                    <p
+                      className={`text-sm text-[#3b5244] ${
+                        isUrdu ? "leading-[2]" : "leading-relaxed"
+                      }`}
+                    >
                       {productUse}
                     </p>
                     {showDistinctReason && (
@@ -254,7 +273,7 @@ export function DiagnosisResult({
                   >
                     <span>
                       {isUrdu
-                        ? "Daraz Pakistan par Talash Karein"
+                        ? "دراز پاکستان پر تلاش کریں"
                         : "Search on Daraz Pakistan"}
                     </span>
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -266,7 +285,7 @@ export function DiagnosisResult({
 
           <p className="mt-3 text-xs text-[#6a7d70]">
             {isUrdu
-              ? "Daraz par dastiyabi aur qeematein badal sakti hain."
+              ? "دراز پر دستیابی اور قیمتیں بدل سکتی ہیں۔"
               : "Availability and prices on Daraz can change."}
           </p>
         </section>
@@ -279,7 +298,7 @@ export function DiagnosisResult({
             <TrendingUp className="h-4 w-4" />
           </div>
           <h3 className="font-serif text-lg font-semibold text-[#1e3d2b]">
-            {isUrdu ? "Kya Behtar Hoga 🌸" : "What Will Improve 🌸"}
+            {isUrdu ? "کیا بہتر ہوگا 🌸" : "What Will Improve 🌸"}
           </h3>
         </div>
         <BilingualBlock
@@ -297,7 +316,7 @@ export function DiagnosisResult({
           >
             <MessageCircle className="h-4 w-4" />
             <span>
-              {isUrdu ? "WhatsApp par Share Karein" : "Share on WhatsApp"}
+              {isUrdu ? "واٹس ایپ پر شیئر کریں" : "Share on WhatsApp"}
             </span>
           </a>
         </div>

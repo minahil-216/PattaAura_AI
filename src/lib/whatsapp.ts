@@ -11,10 +11,10 @@ export function formatProductTypeLabel(
   type: RecommendedProduct["type"],
   language: LanguageMode
 ): string {
-  const isUrdu = language === "romanUrdu";
-  if (type === "fertilizer") return isUrdu ? "Khad" : "Fertilizer";
-  if (type === "organic") return isUrdu ? "Qudrati" : "Organic";
-  return isUrdu ? "Dawai" : "Medicine";
+  const isUrdu = language === "ur";
+  if (type === "fertilizer") return isUrdu ? "کھاد" : "Fertilizer";
+  if (type === "organic") return isUrdu ? "قدرتی" : "Organic";
+  return isUrdu ? "دوائی" : "Medicine";
 }
 
 /**
@@ -31,37 +31,35 @@ export function buildDiagnosisWhatsAppMessage(
   diagnosis: DiagnosisResponse,
   language: LanguageMode
 ): string {
-  const isUrdu = language === "romanUrdu";
-  const plantName = isUrdu
-    ? diagnosis.plantName.romanUrdu
-    : diagnosis.plantName.en;
+  const isUrdu = language === "ur";
+  const plantName = isUrdu ? diagnosis.plantName.ur : diagnosis.plantName.en;
   const condition = isUrdu
-    ? diagnosis.diseaseOrCondition.romanUrdu
+    ? diagnosis.diseaseOrCondition.ur
     : diagnosis.diseaseOrCondition.en;
   const treatment = isUrdu
-    ? diagnosis.treatment.romanUrdu
+    ? diagnosis.treatment.ur
     : diagnosis.treatment.en;
 
   const productsLines =
     diagnosis.fertilizerOrMedicine.length > 0
       ? diagnosis.fertilizerOrMedicine.map((item) => {
           const typeLabel = formatProductTypeLabel(item.type, language);
-          const productName = isUrdu ? item.name.romanUrdu : item.name.en;
-          const usage = isUrdu ? item.reason.romanUrdu : item.reason.en;
+          const productName = isUrdu ? item.name.ur : item.name.en;
+          const usage = isUrdu ? item.reason.ur : item.reason.en;
           return `- ${productName} (${typeLabel}): ${usage}`;
         })
-      : [isUrdu ? "- Koi nahi" : "- None"];
+      : [isUrdu ? "- کوئی نہیں" : "- None"];
 
   if (isUrdu) {
     return [
-      "PattaAura AI Tashkhees",
-      `Poda: ${plantName}`,
-      `Halat: ${condition}`,
-      `Ilaj: ${treatment}`,
-      "Tajweez Shuda Khad ya Dawai:",
+      "پتہ اورا اے آئی تشخیص",
+      `پودا: ${plantName}`,
+      `حالت: ${condition}`,
+      `علاج: ${treatment}`,
+      "تجویز کردہ کھاد یا دوائی:",
       ...productsLines,
       "",
-      "Wazahat: Yeh sirf AI mashwara hai, kisi mahir-e-zaraat ke mashware ka mutabadil nahi.",
+      "وضاحت: یہ صرف اے آئی مشورہ ہے، کسی ماہرِ زراعت کے مشورے کا متبادل نہیں۔",
     ].join("\n");
   }
 
@@ -85,14 +83,14 @@ export function buildPlantStatusWhatsAppMessage(params: {
   todayStatus: string;
   language: LanguageMode;
 }): string {
-  const isUrdu = params.language === "romanUrdu";
+  const isUrdu = params.language === "ur";
   if (isUrdu) {
     return [
-      "PattaAura AI Pode ki Dekhbhal",
-      `Poda: ${params.plantName}`,
-      `Aaj ka Paani Status: ${params.todayStatus}`,
+      "پتہ اورا اے آئی پودے کی دیکھ بھال",
+      `پودا: ${params.plantName}`,
+      `آج پانی کی صورتحال: ${params.todayStatus}`,
       "",
-      "Wazahat: Yeh sirf AI mashwara hai.",
+      "وضاحت: یہ صرف اے آئی مشورہ ہے۔",
     ].join("\n");
   }
 

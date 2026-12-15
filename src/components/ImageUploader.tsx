@@ -32,16 +32,16 @@ export function ImageUploader({
     "invalid_type" | "unreadable" | null
   >(null);
 
-  const isUrdu = language === "romanUrdu";
+  const isUrdu = language === "ur";
 
   const fileError =
     fileErrorType === "invalid_type"
       ? isUrdu
-        ? "Baraye meharbani durust tasveer select karein (JPG, PNG, ya WebP)."
+        ? "براہِ کرم درست تصویری فائل منتخب کریں۔"
         : "Please select a valid image file (JPG, PNG, or WebP)."
       : fileErrorType === "unreadable"
         ? isUrdu
-          ? "Ye photo parhi nahi ja saki. Dosri photo try karein."
+          ? "یہ تصویر پڑھی نہیں جا سکی۔ براہِ کرم کوئی دوسری تصویر آزمائیں۔"
           : "This photo could not be read. Please try another one."
         : null;
 
@@ -123,7 +123,7 @@ export function ImageUploader({
               <Loader2 className="h-10 w-10 animate-spin text-[#35684b]" />
               <p className="text-sm font-medium text-[#2c573e]">
                 {isUrdu
-                  ? "Tasveer tayyar ki ja rahi hai..."
+                  ? "آپ کی تصویر تیار کی جا رہی ہے..."
                   : "Preparing your photo..."}
               </p>
             </div>
@@ -135,13 +135,17 @@ export function ImageUploader({
 
               <h2 className="font-serif text-xl font-semibold text-[#1e3d2b] sm:text-2xl">
                 {isUrdu
-                  ? "Pode ya pattay ki tasveer upload karein 🌿"
+                  ? "پودے یا پتے کی تصویر اپ لوڈ کریں 🌿"
                   : "Upload a plant or leaf photo 🌿"}
               </h2>
 
-              <p className="mt-2 max-w-md text-sm leading-relaxed text-[#526a5b]">
+              <p
+                className={`mt-2 max-w-md text-sm text-[#526a5b] ${
+                  isUrdu ? "leading-[2]" : "leading-relaxed"
+                }`}
+              >
                 {isUrdu
-                  ? "Camera se taaza tasveer lein ya apni gallery se muntakhab karein (JPG, PNG, WebP)."
+                  ? "کیمرے سے قریب کی تصویر لیں یا اپنی گیلری سے منتخب کریں۔"
                   : "Snap a close-up photo with your camera or pick one from your gallery."}
               </p>
 
@@ -152,7 +156,7 @@ export function ImageUploader({
                   className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#35684b] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2a543c] hover:shadow sm:w-auto"
                 >
                   <span aria-hidden="true">📷</span>
-                  <span>{isUrdu ? "Photo Khenchein" : "Take Photo"}</span>
+                  <span>{isUrdu ? "تصویر کھینچیں" : "Take Photo"}</span>
                 </button>
 
                 <button
@@ -162,7 +166,7 @@ export function ImageUploader({
                 >
                   <span aria-hidden="true">🖼️</span>
                   <span>
-                    {isUrdu ? "Gallery Se Chunein" : "Choose from Gallery"}
+                    {isUrdu ? "گیلری سے چنیں" : "Choose from Gallery"}
                   </span>
                 </button>
               </div>
@@ -178,7 +182,7 @@ export function ImageUploader({
                 src={compressedImage.dataUrl}
                 alt={
                   isUrdu
-                    ? "Upload ki gayi pode ki tasveer"
+                    ? "اپ لوڈ کی گئی پودے کی تصویر"
                     : "Uploaded plant preview"
                 }
                 className="mx-auto max-h-80 w-full rounded-xl object-contain"
@@ -193,7 +197,7 @@ export function ImageUploader({
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#f3ccd6] bg-[#fff4f6] px-4 py-2 text-xs font-semibold text-[#98364c] transition-colors hover:bg-[#fde6eb] disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>{isUrdu ? "Tasveer hataein" : "Remove photo"}</span>
+                <span>{isUrdu ? "تصویر ہٹائیں" : "Remove photo"}</span>
               </button>
             </div>
           </div>
@@ -203,7 +207,7 @@ export function ImageUploader({
               htmlFor="optional-plant-name"
               className="block text-sm font-medium text-[#27543a]"
             >
-              {isUrdu ? "Pode ka naam (ikhtiyari)" : "Plant name (optional)"}
+              {isUrdu ? "پودے کا نام (اختیاری)" : "Plant name (optional)"}
             </label>
             <input
               id="optional-plant-name"
@@ -213,7 +217,7 @@ export function ImageUploader({
               disabled={isAnalyzing}
               placeholder={
                 isUrdu
-                  ? "Maslan Tamatar, Gulab, Aam — khali chor dein agar maloom nahi"
+                  ? "مثلاً ٹماٹر، گلاب، آم — اگر معلوم نہ ہو تو خالی چھوڑ دیں"
                   : "e.g. Tomato, Rose, Mango — leave blank to auto-identify"
               }
               className="min-h-[44px] w-full rounded-2xl border border-[#cde0d1] bg-[#fffdf9] px-4 py-3 text-sm text-[#213328] placeholder:text-[#7c9284] transition focus:border-[#35684b] focus:outline-none focus:ring-2 focus:ring-[#88b996]/30 disabled:bg-[#f4f8f4]"
@@ -231,7 +235,7 @@ export function ImageUploader({
                 <Loader2 className="h-5 w-5 animate-spin" />
                 <span>
                   {isUrdu
-                    ? "Aapke pode ka tajziya kiya ja raha hai..."
+                    ? "آپ کے پودے کا تجزیہ کیا جا رہا ہے..."
                     : "Analyzing your plant..."}
                 </span>
               </>
@@ -240,7 +244,7 @@ export function ImageUploader({
                 <Sparkles className="h-5 w-5" />
                 <span>
                   {isUrdu
-                    ? "Pode aur Bimari ki Shanakht Karein"
+                    ? "پودے اور بیماری کی شناخت کریں"
                     : "Detect Plant & Disease"}
                 </span>
               </>

@@ -13,6 +13,11 @@ export function BilingualBlock({
   mode,
   className = "",
 }: BilingualBlockProps) {
-  const content = mode === "romanUrdu" ? text.romanUrdu : text.en;
-  return <p className={`leading-relaxed ${className}`}>{content}</p>;
+  const isUrdu = mode === "ur";
+  const content = isUrdu ? text.ur : text.en;
+  return (
+    <p className={`${isUrdu ? "leading-[2]" : "leading-relaxed"} ${className}`}>
+      {content}
+    </p>
+  );
 }

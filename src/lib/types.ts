@@ -1,8 +1,8 @@
-export type LanguageMode = "en" | "romanUrdu";
+export type LanguageMode = "en" | "ur";
 
 export interface BilingualText {
   en: string;
-  romanUrdu: string;
+  ur: string;
 }
 
 export interface RecommendedProduct {

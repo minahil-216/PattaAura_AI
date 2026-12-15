@@ -50,7 +50,7 @@ function SavedPlantCard({
   onWateredToday,
   onRemovePlant,
 }: SavedPlantCardProps) {
-  const isUrdu = language === "romanUrdu";
+  const isUrdu = language === "ur";
 
   const [rawDays, setRawDays] = useState<CareScheduleDay[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -81,7 +81,7 @@ function SavedPlantCard({
             err instanceof Error
               ? err.message
               : isUrdu
-                ? "Mausam load nahi ho saka."
+                ? "موسم کی معلومات لوڈ نہیں ہو سکیں۔"
                 : "Could not load forecast."
           );
         }
@@ -144,29 +144,29 @@ function SavedPlantCard({
       ) : (
         <ShieldAlert className="h-4 w-4" />
       ),
-      label: isUrdu ? "Aaj paani na dein" : "Don't water today",
+      label: isUrdu ? "آج پانی نہ دیں" : "Don't water today",
     };
   } else if (todayWeather?.action === "water" || !todayWeather) {
     todayBadge = {
       classes: "border-[#b7dcc0] bg-[#e4f3e7] text-[#1f5133]",
       icon: <Droplets className="h-4 w-4" />,
-      label: isUrdu ? "Aaj paani dein" : "Water today",
+      label: isUrdu ? "آج پانی دیں" : "Water today",
     };
   } else {
     todayBadge = {
       classes: "border-[#dde6da] bg-[#f4f7f1] text-[#425c4b]",
       icon: <Sun className="h-4 w-4" />,
-      label: isUrdu ? "Mitti check karein" : "Check soil",
+      label: isUrdu ? "مٹی چیک کریں" : "Check soil",
     };
   }
 
   let lastWateredLabel: string;
   if (!plant.lastWateredDate) {
-    lastWateredLabel = isUrdu ? "Abhi darj nahi" : "Not logged yet";
+    lastWateredLabel = isUrdu ? "ابھی درج نہیں" : "Not logged yet";
   } else if (wateredToday) {
-    lastWateredLabel = isUrdu ? "Aaj" : "Today";
+    lastWateredLabel = isUrdu ? "آج" : "Today";
   } else if (daysSinceWatered === 1) {
-    lastWateredLabel = isUrdu ? "Kal" : "Yesterday";
+    lastWateredLabel = isUrdu ? "کل" : "Yesterday";
   } else {
     lastWateredLabel = formatShortDate(plant.lastWateredDate, language);
   }
@@ -191,7 +191,7 @@ function SavedPlantCard({
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#3a7051]">
                 <Leaf className="h-3.5 w-3.5" />
-                <span>{isUrdu ? "Mehfooz Poda" : "Potted Plant"}</span>
+                <span>{isUrdu ? "محفوظ پودا" : "Potted Plant"}</span>
               </div>
               <h3 className="font-serif text-xl font-semibold text-[#1e3d2b]">
                 {plant.plantName} 🪴
@@ -219,14 +219,14 @@ function SavedPlantCard({
       <div className="px-5 pb-6 pt-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f2dfd4] bg-white/80 px-4 py-2.5 text-xs text-[#4f6858]">
           <span>
-            {isUrdu ? "Aakhri baar paani:" : "Last watered:"}{" "}
+            {isUrdu ? "آخری بار پانی:" : "Last watered:"}{" "}
             <strong className="font-semibold text-[#1e3d2b]">
               {lastWateredLabel}
             </strong>
           </span>
           <span>
             {isUrdu
-              ? `Waqfa: har ${plant.wateringIntervalDays} din`
+              ? `وقفہ: ہر ${plant.wateringIntervalDays} دن`
               : `Interval: every ${plant.wateringIntervalDays} days`}
           </span>
         </div>
@@ -236,7 +236,7 @@ function SavedPlantCard({
             <Loader2 className="h-4 w-4 animate-spin text-[#35684b]" />
             <span>
               {isUrdu
-                ? "7 din ka mausam load ho raha hai..."
+                ? "7 دن کا موسم لوڈ ہو رہا ہے..."
                 : "Loading 7-day forecast..."}
             </span>
           </div>
@@ -252,18 +252,20 @@ function SavedPlantCard({
                   ? {
                       classes: "border-[#b7dcc0] bg-[#e4f3e7] text-[#1f5133]",
                       icon: <Droplets className="h-3 w-3" />,
-                      label: isUrdu ? "Paani Dein" : "Water",
+                      label: isUrdu ? "پانی دیں" : "Water",
                     }
                   : day.action === "skip_rain"
                     ? {
                         classes: "border-[#bce0f2] bg-[#e8f5fc] text-[#1c516b]",
                         icon: <CloudRain className="h-3 w-3" />,
-                        label: isUrdu ? "Barish — Paani Na Dein" : "Skip (Rain)",
+                        label: isUrdu
+                          ? "بارش — پانی نہ دیں"
+                          : "Skip (Rain)",
                       }
                     : {
                         classes: "border-[#e5e9e2] bg-[#f5f7f2] text-[#4f6858]",
                         icon: <Sun className="h-3 w-3" />,
-                        label: isUrdu ? "Mitti Check Karein" : "Check Soil",
+                        label: isUrdu ? "مٹی چیک کریں" : "Check Soil",
                       };
 
               return (
@@ -276,9 +278,18 @@ function SavedPlantCard({
                   </span>
 
                   <span className="text-[#4f6858]">
-                    {day.tempMaxC !== null ? `${day.tempMaxC}°C · ` : ""}
-                    {isUrdu ? "Barish:" : "Rain:"} {day.precipitationMm} mm (
-                    {day.rainProbability}%)
+                    {day.tempMaxC !== null
+                      ? isUrdu
+                        ? `${day.tempMaxC}° سینٹی گریڈ · `
+                        : `${day.tempMaxC}°C · `
+                      : ""}
+                    {isUrdu
+                      ? `بارش: ${day.precipitationMm} ملی میٹر (`
+                      : `Rain: ${day.precipitationMm} mm (`}
+                    <span dir="ltr" className="inline-block">
+                      {day.rainProbability}%
+                    </span>
+                    )
                   </span>
 
                   <span
@@ -306,7 +317,7 @@ function SavedPlantCard({
             >
               <Droplets className="h-3.5 w-3.5" />
               <span>
-                {isUrdu ? "Maine aaj paani diya" : "I watered today"}
+                {isUrdu ? "میں نے آج پانی دیا" : "I watered today"}
               </span>
             </button>
 
@@ -318,7 +329,7 @@ function SavedPlantCard({
             >
               <MessageCircle className="h-3.5 w-3.5" />
               <span>
-                {isUrdu ? "WhatsApp par Share Karein" : "Share on WhatsApp"}
+                {isUrdu ? "واٹس ایپ پر شیئر کریں" : "Share on WhatsApp"}
               </span>
             </a>
           </div>
@@ -329,7 +340,7 @@ function SavedPlantCard({
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#f3ccd6] bg-[#fff4f6] px-4 py-2.5 text-xs font-semibold text-[#98364c] transition hover:bg-[#fde6eb]"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            <span>{isUrdu ? "Poda hataein" : "Remove plant"}</span>
+            <span>{isUrdu ? "پودا ہٹائیں" : "Remove plant"}</span>
           </button>
         </div>
       </div>
@@ -347,7 +358,7 @@ export function MyPlantsSection({
     return null;
   }
 
-  const isUrdu = language === "romanUrdu";
+  const isUrdu = language === "ur";
 
   return (
     <section className="space-y-4 pt-2">
@@ -357,11 +368,11 @@ export function MyPlantsSection({
         </div>
         <div>
           <h2 className="font-serif text-xl font-semibold text-[#1e3d2b] sm:text-2xl">
-            {isUrdu ? "Mere Pode 🪴" : "My Plants 🪴"}
+            {isUrdu ? "میرے پودے 🪴" : "My Plants 🪴"}
           </h2>
           <p className="text-xs text-[#4f6858]">
             {isUrdu
-              ? "Aapke save kiye hue pode aur unka rozana paani status"
+              ? "آپ کے محفوظ کیے ہوئے پودے اور بارش کے مطابق روزانہ پانی کی رہنمائی"
               : "Your saved potted plants with live rain-aware watering reminders"}
           </p>
         </div>

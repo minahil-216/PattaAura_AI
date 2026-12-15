@@ -1,28 +1,28 @@
 import type { LanguageMode } from "./types";
 
-const ROMAN_URDU_WEEKDAYS = [
-  "Itwar",
-  "Peer",
-  "Mangal",
-  "Budh",
-  "Jumerat",
-  "Juma",
-  "Hafta",
+const URDU_WEEKDAYS = [
+  "اتوار",
+  "پیر",
+  "منگل",
+  "بدھ",
+  "جمعرات",
+  "جمعہ",
+  "ہفتہ",
 ] as const;
 
-const SHORT_MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
+const URDU_MONTHS = [
+  "جنوری",
+  "فروری",
+  "مارچ",
+  "اپریل",
+  "مئی",
+  "جون",
+  "جولائی",
+  "اگست",
+  "ستمبر",
+  "اکتوبر",
+  "نومبر",
+  "دسمبر",
 ] as const;
 
 /**
@@ -61,13 +61,13 @@ export function formatScheduleDayLabel(
   index: number,
   language: LanguageMode
 ): string {
-  const isUrdu = language === "romanUrdu";
+  const isUrdu = language === "ur";
 
   if (index === 0) {
-    return isUrdu ? "Aaj" : "Today";
+    return isUrdu ? "آج" : "Today";
   }
   if (index === 1) {
-    return isUrdu ? "Kal" : "Tomorrow";
+    return isUrdu ? "کل" : "Tomorrow";
   }
 
   const parsed = new Date(`${isoDate}T00:00:00`);
@@ -76,9 +76,9 @@ export function formatScheduleDayLabel(
   }
 
   if (isUrdu) {
-    const dayName = ROMAN_URDU_WEEKDAYS[parsed.getDay()];
-    const monthName = SHORT_MONTHS[parsed.getMonth()];
-    return `${dayName}, ${parsed.getDate()} ${monthName}`;
+    const dayName = URDU_WEEKDAYS[parsed.getDay()];
+    const monthName = URDU_MONTHS[parsed.getMonth()];
+    return `${dayName}، ${parsed.getDate()} ${monthName}`;
   }
 
   return parsed.toLocaleDateString("en-US", {
@@ -89,7 +89,7 @@ export function formatScheduleDayLabel(
 }
 
 /**
- * Formats a YYYY-MM-DD date cleanly for display (e.g. "Dec 10, 2026" or "10 Dec 2026").
+ * Formats a YYYY-MM-DD date cleanly for display (e.g. "Dec 10, 2026" or "10 دسمبر 2026").
  */
 export function formatShortDate(isoDate: string, language: LanguageMode): string {
   const parsed = new Date(`${isoDate}T00:00:00`);
@@ -97,8 +97,8 @@ export function formatShortDate(isoDate: string, language: LanguageMode): string
     return isoDate;
   }
 
-  if (language === "romanUrdu") {
-    const monthName = SHORT_MONTHS[parsed.getMonth()];
+  if (language === "ur") {
+    const monthName = URDU_MONTHS[parsed.getMonth()];
     return `${parsed.getDate()} ${monthName} ${parsed.getFullYear()}`;
   }
 

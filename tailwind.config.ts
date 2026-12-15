@@ -11,6 +11,14 @@ export default {
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         serif: ["var(--font-serif)", "Georgia", "serif"],
+        urdu: [
+          "var(--font-urdu)",
+          "Noto Nastaliq Urdu",
+          "Jameel Noori Nastaleeq",
+          "Nafees Web Naskh",
+          "Tahoma",
+          "sans-serif",
+        ],
       },
     },
   },

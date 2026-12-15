@@ -6,21 +6,21 @@ const MAX_RECOMMENDED_PRODUCTS = 3;
 function toBilingualText(
   value: unknown,
   fallbackEn: string,
-  fallbackRomanUrdu: string
+  fallbackUr: string,
+  preferEnFallbackForUr = false
 ): BilingualText {
   if (value && typeof value === "object") {
     const obj = value as Record<string, unknown>;
-    const en = typeof obj.en === "string" && obj.en.trim() ? obj.en.trim() : fallbackEn;
-    const romanUrdu =
-      typeof obj.romanUrdu === "string" && obj.romanUrdu.trim()
-        ? obj.romanUrdu.trim()
-        : fallbackRomanUrdu;
-    return { en, romanUrdu };
+    const rawEn = typeof obj.en === "string" ? obj.en.trim() : "";
+    const rawUr = typeof obj.ur === "string" ? obj.ur.trim() : "";
+    const en = rawEn || rawUr || fallbackEn;
+    const ur = rawUr || (preferEnFallbackForUr && rawEn ? rawEn : fallbackUr);
+    return { en, ur };
   }
   if (typeof value === "string" && value.trim()) {
-    return { en: value.trim(), romanUrdu: value.trim() };
+    return { en: value.trim(), ur: value.trim() };
   }
-  return { en: fallbackEn, romanUrdu: fallbackRomanUrdu };
+  return { en: fallbackEn, ur: fallbackUr };
 }
 
 interface JsonBlockExtraction {
@@ -115,7 +115,7 @@ function normalizeProducts(value: unknown): RecommendedProduct[] {
       reason: toBilingualText(
         rawReason,
         catalogItem.use.en,
-        catalogItem.use.romanUrdu
+        catalogItem.use.ur
       ),
       darazKeyword: catalogItem.darazKeyword,
       type: catalogItem.type,
@@ -173,12 +173,13 @@ export function parseDiagnosisJson(rawText: string): DiagnosisResponse {
     plantName: toBilingualText(
       parsed.plantName,
       "Unknown Plant",
-      "Na-maloom Poda"
+      "نامعلوم پودا",
+      true
     ),
     diseaseOrCondition: toBilingualText(
       parsed.diseaseOrCondition,
       "Unclear condition",
-      "Halat wazeh nahi hai"
+      "حالت واضح نہیں ہے"
     ),
     isHealthy,
     confidence,
@@ -186,7 +187,7 @@ export function parseDiagnosisJson(rawText: string): DiagnosisResponse {
     treatment: toBilingualText(
       parsed.treatment,
       "Remove severely affected leaves and monitor the plant.",
-      "Zyada kharab pattay hata dein aur pode ki nigrani karein."
+      "زیادہ خراب پتے ہٹا دیں اور پودے کی نگرانی کریں۔"
     ),
     fertilizerOrMedicine: normalizeProducts(
       parsed.fertilizerOrMedicine ?? parsed.recommendedProducts
@@ -194,7 +195,7 @@ export function parseDiagnosisJson(rawText: string): DiagnosisResponse {
     whatWillImprove: toBilingualText(
       parsed.whatWillImprove,
       "New leaf growth should look greener and healthier within 1-2 weeks.",
-      "1 se 2 hafton mein naye pattay zyada hare aur sehatmand nazar aayenge."
+      "1 سے 2 ہفتوں میں نئے پتے زیادہ ہرے اور صحت مند نظر آئیں گے۔"
     ),
   };
 }

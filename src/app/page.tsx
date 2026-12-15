@@ -38,14 +38,19 @@ export default function HomePage() {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
-      if (saved === "en" || saved === "romanUrdu") {
+      if (saved === "en" || saved === "ur") {
         setLanguage(saved);
       }
     } catch {
-      // Ignore localStorage access issues
+      // Fall back to English without crashing if browser storage is blocked
     }
     setSavedPlants(getSavedPlants());
   }, []);
+
+  useEffect(() => {
+    document.documentElement.dir = language === "ur" ? "rtl" : "ltr";
+    document.documentElement.lang = language === "ur" ? "ur" : "en";
+  }, [language]);
 
   function handleSavePlant(plant: NewPlantInput) {
     setSavedPlants(addSavedPlant(plant));
@@ -61,6 +66,8 @@ export default function HomePage() {
 
   function handleLanguageChange(nextLanguage: LanguageMode) {
     setLanguage(nextLanguage);
+    document.documentElement.dir = nextLanguage === "ur" ? "rtl" : "ltr";
+    document.documentElement.lang = nextLanguage === "ur" ? "ur" : "en";
     try {
       window.localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLanguage);
     } catch {
@@ -116,10 +123,12 @@ export default function HomePage() {
 
       if (response.status === 413 || data.errorCode === "PAYLOAD_TOO_LARGE") {
         throw new Error(
-          data.error ||
-            (language === "romanUrdu"
-              ? "Ye photo tajziye ke liye bohot bari hai. Baraye meharbani koi dosri photo try karein."
-              : "This photo is too large to analyze. Please try a different photo.")
+          language === "ur"
+            ? data.error && /[\u0600-\u06FF]/.test(data.error)
+              ? data.error
+              : "یہ تصویر تجزیے کے لیے بہت بڑی ہے۔ براہِ کرم کوئی دوسری تصویر آزمائیں۔"
+            : data.error ||
+                "This photo is too large to analyze. Please try a different photo."
         );
       }
 
@@ -140,36 +149,42 @@ export default function HomePage() {
 
       if (!response.ok || !data.diagnosis) {
         throw new Error(
-          data.error ||
-            (language === "romanUrdu"
-              ? "Tasveer ka tajziya nahi ho saka."
-              : "Failed to analyze the photo.")
+          language === "ur"
+            ? data.error && /[\u0600-\u06FF]/.test(data.error)
+              ? data.error
+              : "تصویر کا تجزیہ نہیں ہو سکا۔"
+            : data.error || "Failed to analyze the photo."
         );
       }
 
       setDiagnosis(data.diagnosis);
     } catch (err) {
+      const rawMessage = err instanceof Error ? err.message : "";
       setError(
-        err instanceof Error
-          ? err.message
-          : language === "romanUrdu"
-            ? "Kuch masla pesh aaya. Baraye meharbani dobara koshish karein."
-            : "Something went wrong. Please retry."
+        language === "ur"
+          ? rawMessage && /[\u0600-\u06FF]/.test(rawMessage)
+            ? rawMessage
+            : "کچھ مسئلہ پیش آیا۔ براہِ کرم دوبارہ کوشش کریں۔"
+          : rawMessage || "Something went wrong. Please retry."
       );
     } finally {
       setIsAnalyzing(false);
     }
   }
 
-  const isUrdu = language === "romanUrdu";
+  const isUrdu = language === "ur";
   const displayedError = isBusyError
     ? isUrdu
-      ? "AI service is waqt masroof hai, baraye meharbani kuch minute baad dobara koshish karein."
+      ? "اے آئی سروس اس وقت مصروف ہے، براہِ کرم چند منٹ بعد دوبارہ کوشش کریں۔"
       : "The AI service is busy right now, please try again in a few minutes."
     : error;
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div
+      dir={isUrdu ? "rtl" : "ltr"}
+      lang={isUrdu ? "ur" : "en"}
+      className={`relative min-h-screen overflow-hidden ${isUrdu ? "font-urdu" : ""}`}
+    >
       {/* Soft decorative leaf & blossom blobs in the background */}
       <div
         aria-hidden="true"
@@ -201,26 +216,29 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#f5d2dc] bg-[#fff3f6]/90 px-3.5 py-1 text-xs font-medium text-[#8a3f54] shadow-sm">
               {isUrdu
-                ? "Assalam o Alaikum, paude ke dost 🌿"
+                ? "السلام علیکم، پودوں کے دوست 🌿"
                 : "Hello, plant friend 🌿"}
             </span>
 
             <div
               className="inline-flex rounded-full border border-[#cfe3d3] bg-white/90 p-1 text-xs font-semibold shadow-sm"
               role="group"
-              aria-label="Language toggle"
+              aria-label={isUrdu ? "زبان کا انتخاب" : "Language toggle"}
             >
               {(
                 [
                   { id: "en", label: "English" },
-                  { id: "romanUrdu", label: "Roman Urdu" },
+                  { id: "ur", label: "اردو" },
                 ] as const
               ).map((option) => (
                 <button
                   key={option.id}
                   type="button"
+                  lang={option.id}
                   onClick={() => handleLanguageChange(option.id)}
                   className={`min-h-[44px] rounded-full px-4 py-2 transition-all duration-200 ${
+                    option.id === "en" ? "font-latin-ui" : "font-urdu leading-[2]"
+                  } ${
                     language === option.id
                       ? "bg-[#35684b] text-white shadow-sm"
                       : "text-[#425c4b] hover:bg-[#eef7ef] hover:text-[#1f3b2a]"
@@ -238,11 +256,11 @@ export default function HomePage() {
             </div>
             <div className="min-w-0">
               <h1 className="font-serif text-2xl font-semibold tracking-tight text-[#1e3d2b] sm:text-3xl">
-                PattaAura AI 🌱
+                {isUrdu ? "پتہ اورا اے آئی 🌱" : "PattaAura AI 🌱"}
               </h1>
               <p className="text-xs text-[#4f6858] sm:text-sm">
                 {isUrdu
-                  ? "Podon aur patton ki sehat ke liye pyari aur asaan AI rehnumai"
+                  ? "پودوں اور پتوں کی صحت کے لیے آسان اور پُرسکون اے آئی رہنمائی"
                   : "Cozy AI care for happy leaves and thriving little gardens"}
               </p>
             </div>
@@ -268,14 +286,19 @@ export default function HomePage() {
                     <Leaf className="h-3.5 w-3.5" />
                   </span>
                   <span>
-                    {isUrdu ? "Shanakht Shuda Poda" : "Identified Plant"}
+                    {isUrdu ? "شناخت شدہ پودا" : "Identified Plant"}
                   </span>
                 </div>
                 <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#1e3d2b] sm:text-3xl">
                   {busyPlantIdentification.name}
-                  {typeof busyPlantIdentification.score === "number"
-                    ? ` · ${busyPlantIdentification.score}%`
-                    : ""}
+                  {typeof busyPlantIdentification.score === "number" && (
+                    <>
+                      {" · "}
+                      <span dir="ltr" className="inline-block">
+                        {busyPlantIdentification.score}%
+                      </span>
+                    </>
+                  )}
                 </h2>
               </div>
 
@@ -308,15 +331,19 @@ export default function HomePage() {
           />
         </main>
 
-        <footer className="mt-8 rounded-3xl border border-[#dceadf] bg-white/80 px-5 py-4 text-xs leading-relaxed text-[#4f6858] shadow-sm">
+        <footer
+          className={`mt-8 rounded-3xl border border-[#dceadf] bg-white/80 px-5 py-4 text-xs text-[#4f6858] shadow-sm ${
+            isUrdu ? "leading-[2]" : "leading-relaxed"
+          }`}
+        >
           <div className="flex items-start gap-2.5">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#498060]" />
             <p>
               {isUrdu ? (
                 <>
-                  <strong>Wazahat:</strong> PattaAura AI sirf AI par mabni
-                  mashwara deta hai. Yeh sirf maloomat ke liye hai aur kisi
-                  mahir-e-zaraat ke mashware ka mutabadil nahi hai.
+                  <strong>وضاحت:</strong> پتہ اورا اے آئی صرف مصنوعی ذہانت پر
+                  مبنی مشورہ فراہم کرتا ہے۔ یہ صرف معلومات کے لیے ہے اور کسی
+                  ماہرِ زراعت یا نباتات کے مشورے کا متبادل نہیں ہے۔
                 </>
               ) : (
                 <>

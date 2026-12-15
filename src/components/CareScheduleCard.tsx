@@ -36,7 +36,7 @@ export function CareScheduleCard({
   language,
   onSavePlant,
 }: CareScheduleCardProps) {
-  const isUrdu = language === "romanUrdu";
+  const isUrdu = language === "ur";
 
   const [step, setStep] = useState<CardStep>("ask");
   const [plantName, setPlantName] = useState(initialPlantName);
@@ -53,7 +53,7 @@ export function CareScheduleCard({
     if (!plantName.trim()) {
       setError(
         isUrdu
-          ? "Baraye meharbani pode ka naam likhein."
+          ? "براہِ کرم پودے کا نام لکھیں۔"
           : "Please enter a plant name."
       );
       return;
@@ -61,7 +61,7 @@ export function CareScheduleCard({
     if (!city.trim()) {
       setError(
         isUrdu
-          ? "Baraye meharbani apne shehar ka naam likhein."
+          ? "براہِ کرم اپنے شہر کا نام لکھیں۔"
           : "Please enter your city name."
       );
       return;
@@ -78,7 +78,7 @@ export function CareScheduleCard({
         err instanceof Error
           ? err.message
           : isUrdu
-            ? "Schedule nahi ban saka. Dobara koshish karein."
+            ? "شیڈول نہیں بن سکا۔ براہِ کرم دوبارہ کوشش کریں۔"
             : "Could not create schedule. Please try again."
       );
     } finally {
@@ -110,12 +110,12 @@ export function CareScheduleCard({
             <div>
               <h3 className="font-serif text-lg font-semibold text-[#1e3d2b] sm:text-xl">
                 {isUrdu
-                  ? "Kya aap 7 din ka care schedule chahte hain? 🌦️"
+                  ? "کیا آپ 7 دن کا دیکھ بھال کا شیڈول چاہتے ہیں؟ 🌦️"
                   : "Do you want a 7-day care schedule? 🌦️"}
               </h3>
               <p className="mt-1 text-sm text-[#4f6858]">
                 {isUrdu
-                  ? "Hum aapke shehar ke 7 din ke mausam ke mutabiq barish wale din chhor kar paani dene ka schedule banayenge."
+                  ? "ہم آپ کے شہر کے 7 دن کے موسم کا جائزہ لے کر بارش والے دن خودکار طریقے سے چھوڑ کر پانی دینے کا شیڈول بنائیں گے۔"
                   : "We will check your city's 7-day forecast and automatically skip rainy days."}
               </p>
             </div>
@@ -127,14 +127,14 @@ export function CareScheduleCard({
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-to-r from-[#d9754f] to-[#c96244] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:from-[#c86642] hover:to-[#b95539] hover:shadow"
               >
                 <Check className="h-4 w-4" />
-                {isUrdu ? "Haan, schedule banayein" : "Yes, create schedule"}
+                {isUrdu ? "جی ہاں، شیڈول بنائیں" : "Yes, create schedule"}
               </button>
               <button
                 type="button"
                 onClick={() => setStep("declined")}
                 className="inline-flex min-h-[44px] items-center rounded-full border border-[#c8decb] bg-white px-5 py-2.5 text-sm font-medium text-[#425c4b] transition hover:border-[#9ec2a5] hover:text-[#1e3d2b]"
               >
-                {isUrdu ? "Nahi, shukriya" : "No, thanks"}
+                {isUrdu ? "نہیں، شکریہ" : "No, thanks"}
               </button>
             </div>
           </div>
@@ -148,7 +148,7 @@ export function CareScheduleCard({
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#dceadf] bg-white/85 px-5 py-3.5 text-xs text-[#4f6858]">
         <span>
           {isUrdu
-            ? "Theek hai — jab chahein 7 din ka care schedule bana sakte hain."
+            ? "کوئی بات نہیں — آپ جب چاہیں 7 دن کا دیکھ بھال کا شیڈول بنا سکتے ہیں۔"
             : "No problem — you can create a 7-day care schedule anytime."}
         </span>
         <button
@@ -156,7 +156,7 @@ export function CareScheduleCard({
           onClick={() => setStep("form")}
           className="inline-flex min-h-[44px] items-center rounded-full border border-[#cde3d2] bg-[#eff8f1] px-4 py-2 font-semibold text-[#27543a] transition hover:bg-[#e1f2e5]"
         >
-          {isUrdu ? "Schedule banayein" : "Create schedule"}
+          {isUrdu ? "شیڈول بنائیں" : "Create schedule"}
         </button>
       </section>
     );
@@ -171,7 +171,7 @@ export function CareScheduleCard({
           </div>
           <h3 className="font-serif text-lg font-semibold text-[#1e3d2b]">
             {isUrdu
-              ? "7 Din ka Care Schedule Banayein 🗓️"
+              ? "7 دن کا دیکھ بھال کا شیڈول بنائیں 🗓️"
               : "Set Up Your 7-Day Care Schedule 🗓️"}
           </h3>
         </div>
@@ -183,7 +183,7 @@ export function CareScheduleCard({
                 htmlFor="schedule-plant-name"
                 className="block text-sm font-medium text-[#27543a]"
               >
-                {isUrdu ? "Pode ka naam" : "Plant name"}
+                {isUrdu ? "پودے کا نام" : "Plant name"}
               </label>
               <input
                 id="schedule-plant-name"
@@ -191,7 +191,7 @@ export function CareScheduleCard({
                 value={plantName}
                 onChange={(e) => setPlantName(e.target.value)}
                 disabled={isLoading}
-                placeholder={isUrdu ? "Maslan Tamatar, Gulab" : "e.g. Tomato, Rose"}
+                placeholder={isUrdu ? "مثلاً ٹماٹر، گلاب" : "e.g. Tomato, Rose"}
                 className="min-h-[44px] w-full rounded-2xl border border-[#cde0d1] bg-[#fffdf9] px-4 py-2.5 text-sm text-[#213328] placeholder:text-[#7c9284] transition focus:border-[#35684b] focus:outline-none focus:ring-2 focus:ring-[#88b996]/30"
               />
             </div>
@@ -201,7 +201,7 @@ export function CareScheduleCard({
                 htmlFor="schedule-city"
                 className="block text-sm font-medium text-[#27543a]"
               >
-                {isUrdu ? "Shehar" : "City"}
+                {isUrdu ? "شہر" : "City"}
               </label>
               <input
                 id="schedule-city"
@@ -211,7 +211,7 @@ export function CareScheduleCard({
                 disabled={isLoading}
                 placeholder={
                   isUrdu
-                    ? "Maslan Lahore, Karachi, Islamabad"
+                    ? "مثلاً لاہور، کراچی، اسلام آباد"
                     : "e.g. Lahore, Karachi, Islamabad"
                 }
                 className="min-h-[44px] w-full rounded-2xl border border-[#cde0d1] bg-[#fffdf9] px-4 py-2.5 text-sm text-[#213328] placeholder:text-[#7c9284] transition focus:border-[#35684b] focus:outline-none focus:ring-2 focus:ring-[#88b996]/30"
@@ -236,13 +236,13 @@ export function CareScheduleCard({
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span>
                     {isUrdu
-                      ? "Mausam check ho raha hai..."
+                      ? "موسم چیک کیا جا رہا ہے..."
                       : "Checking forecast..."}
                   </span>
                 </>
               ) : (
                 <span>
-                  {isUrdu ? "Schedule Dekhein" : "Get 7-Day Schedule"}
+                  {isUrdu ? "7 دن کا شیڈول دیکھیں" : "Get 7-Day Schedule"}
                 </span>
               )}
             </button>
@@ -253,7 +253,7 @@ export function CareScheduleCard({
               onClick={() => setStep(schedule ? "ready" : "ask")}
               className="inline-flex min-h-[44px] items-center rounded-full border border-[#dceadf] bg-[#fafcf8] px-5 py-2 text-sm font-medium text-[#4f6858] transition hover:text-[#1e3d2b]"
             >
-              {isUrdu ? "Wapas" : "Cancel"}
+              {isUrdu ? "واپس" : "Cancel"}
             </button>
           </div>
         </form>
@@ -270,7 +270,7 @@ export function CareScheduleCard({
               <CalendarDays className="h-3.5 w-3.5" />
             </span>
             <span>
-              {isUrdu ? "7 Din ka Paani Schedule" : "7-Day Watering Schedule"}
+              {isUrdu ? "7 دن کا پانی دینے کا شیڈول" : "7-Day Watering Schedule"}
             </span>
           </div>
           <h3 className="font-serif text-xl font-semibold text-[#1e3d2b]">
@@ -290,7 +290,7 @@ export function CareScheduleCard({
           }}
           className="inline-flex min-h-[44px] items-center rounded-full border border-[#cde0d1] bg-[#f7faf5] px-4 py-2 text-xs font-semibold text-[#27543a] transition hover:bg-[#eaf4ec]"
         >
-          {isUrdu ? "Shehar ya Poda Badlein" : "Edit plant / city"}
+          {isUrdu ? "پودا یا شہر تبدیل کریں" : "Edit plant / city"}
         </button>
       </div>
 
@@ -301,20 +301,20 @@ export function CareScheduleCard({
               ? {
                   classes: "border-[#b7dcc0] bg-[#e4f3e7] text-[#1f5133]",
                   icon: <Droplets className="h-3.5 w-3.5" />,
-                  label: isUrdu ? "Paani Dein" : "Water Plant",
+                  label: isUrdu ? "پانی دیں" : "Water Plant",
                 }
               : day.action === "skip_rain"
                 ? {
                     classes: "border-[#bce0f2] bg-[#e8f5fc] text-[#1c516b]",
                     icon: <CloudRain className="h-3.5 w-3.5" />,
                     label: isUrdu
-                      ? "Barish — Paani Na Dein"
+                      ? "بارش — پانی نہ دیں"
                       : "Skip — Rain Expected",
                   }
                 : {
                     classes: "border-[#e5e9e2] bg-[#f5f7f2] text-[#4f6858]",
                     icon: <Sun className="h-3.5 w-3.5" />,
-                    label: isUrdu ? "Mitti Check Karein" : "Check Soil",
+                    label: isUrdu ? "مٹی چیک کریں" : "Check Soil",
                   };
 
           return (
@@ -324,7 +324,7 @@ export function CareScheduleCard({
             >
               <div className="min-w-[130px]">
                 <p className="text-sm font-semibold text-[#1e3d2b]">
-                  {formatScheduleDayLabel(day.date, idx, isUrdu ? "romanUrdu" : "en")}
+                  {formatScheduleDayLabel(day.date, idx, language)}
                 </p>
                 <p className="text-xs text-[#607668]">
                   {formatShortDate(day.date, language)}
@@ -334,12 +334,17 @@ export function CareScheduleCard({
               <div className="flex items-center gap-3 text-xs text-[#425c4b]">
                 {day.tempMaxC !== null && (
                   <span className="rounded-full border border-[#f2dfd4] bg-[#fffaf5] px-2.5 py-1 font-medium">
-                    {day.tempMaxC}°C
+                    {isUrdu ? `${day.tempMaxC}° سینٹی گریڈ` : `${day.tempMaxC}°C`}
                   </span>
                 )}
                 <span>
-                  {isUrdu ? "Barish:" : "Rain:"} {day.precipitationMm} mm (
-                  {day.rainProbability}%)
+                  {isUrdu
+                    ? `بارش: ${day.precipitationMm} ملی میٹر (`
+                    : `Rain: ${day.precipitationMm} mm (`}
+                  <span dir="ltr" className="inline-block">
+                    {day.rainProbability}%
+                  </span>
+                  )
                 </span>
               </div>
 
@@ -364,7 +369,7 @@ export function CareScheduleCard({
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#e8f0e8] pt-4">
         <p className="text-xs text-[#607668]">
           {isUrdu
-            ? "Barish wale din (kam az kam 2 mm barish ya 50%+ imkan) khud ba khud skip kiye gaye hain."
+            ? "بارش والے دن (کم از کم 2 ملی میٹر بارش یا 50% سے زیادہ امکان) خودکار طریقے سے چھوڑ دیے گئے ہیں۔"
             : "Rainy days (precipitation ≥ 2 mm or rain probability ≥ 50%) are automatically skipped."}
         </p>
 
@@ -383,14 +388,14 @@ export function CareScheduleCard({
               <BookmarkCheck className="h-4 w-4" />
               <span>
                 {isUrdu
-                  ? "Mere Podon mein mehfooz ho gaya"
+                  ? "میرے پودوں میں محفوظ ہو گیا"
                   : "Saved to My Plants"}
               </span>
             </>
           ) : (
             <>
               <BookmarkPlus className="h-4 w-4" />
-              <span>{isUrdu ? "Yeh Poda Save Karein" : "Save this plant"}</span>
+              <span>{isUrdu ? "یہ پودا محفوظ کریں" : "Save this plant"}</span>
             </>
           )}
         </button>
@@ -406,7 +411,7 @@ function DiseaseRiskCard({
   diseaseRisk: DiseaseRiskSummary;
   language: LanguageMode;
 }) {
-  const isUrdu = language === "romanUrdu";
+  const isUrdu = language === "ur";
 
   const riskConfig =
     diseaseRisk.level === "high"
@@ -415,10 +420,10 @@ function DiseaseRiskCard({
           badgeClasses: "border-[#eca7b7] bg-[#fce3e9] text-[#943147]",
           icon: <ShieldAlert className="h-4 w-4 text-[#b44059]" />,
           badgeLabel: isUrdu
-            ? "Fungal Bimari ka Zyada Khatra"
+            ? "فنگل بیماری کا زیادہ خطرہ"
             : "High Fungal Risk",
           tip: isUrdu
-            ? "Mashwara: Patton ko geela karne se bachein, sirf subah ke waqt paani dein, aur hawa ka guzar behtar rakhein."
+            ? "مشورہ: پتوں کو گیلا کرنے سے بچیں، صرف صبح کے وقت پانی دیں، اور ہوا کا گزر بہتر رکھیں۔"
             : "Tip: Avoid wetting the leaves, water in the morning, and ensure good air circulation.",
         }
       : diseaseRisk.level === "medium"
@@ -427,10 +432,10 @@ function DiseaseRiskCard({
             badgeClasses: "border-[#ecc08d] bg-[#fde9d4] text-[#8d491f]",
             icon: <ShieldAlert className="h-4 w-4 text-[#b45b25]" />,
             badgeLabel: isUrdu
-              ? "Fungal Bimari ka Darmiyana Khatra"
+              ? "فنگل بیماری کا درمیانہ خطرہ"
               : "Medium Fungal Risk",
             tip: isUrdu
-              ? "Mashwara: Subah ke waqt pode ki jarh mein paani dein aur patton par nami na rehne dein."
+              ? "مشورہ: صبح کے وقت پودے کی جڑ میں پانی دیں اور پتوں پر نمی نہ رہنے دیں۔"
               : "Tip: Water in the morning at the base of the plant and avoid wetting the leaves.",
           }
         : {
@@ -438,10 +443,10 @@ function DiseaseRiskCard({
             badgeClasses: "border-[#a8d4b1] bg-[#e4f3e7] text-[#1f5133]",
             icon: <ShieldCheck className="h-4 w-4 text-[#2d6a4f]" />,
             badgeLabel: isUrdu
-              ? "Fungal Bimari ka Kam Khatra"
+              ? "فنگل بیماری کا کم خطرہ"
               : "Low Fungal Risk",
             tip: isUrdu
-              ? "Mashwara: Subah ke waqt paani dein aur patton ki satah saaf aur khushk rakhein."
+              ? "مشورہ: صبح کے وقت پانی دیں اور پتوں کی سطح صاف اور خشک رکھیں۔"
               : "Tip: Water in the morning and keep leaves dry and clean.",
           };
 
@@ -449,13 +454,13 @@ function DiseaseRiskCard({
   if (diseaseRisk.averageHumidity !== null) {
     statsParts.push(
       isUrdu
-        ? `Ausat nami: ${diseaseRisk.averageHumidity}%`
+        ? `اوسط نمی: ${diseaseRisk.averageHumidity}%`
         : `Average humidity: ${diseaseRisk.averageHumidity}%`
     );
   }
   statsParts.push(
     isUrdu
-      ? `Barish ke din: ${diseaseRisk.rainyDaysCount}`
+      ? `بارش کے متوقع دن: ${diseaseRisk.rainyDaysCount}`
       : `Rainy days expected: ${diseaseRisk.rainyDaysCount}`
   );
 
@@ -467,7 +472,7 @@ function DiseaseRiskCard({
         <div className="flex items-center gap-2">
           {riskConfig.icon}
           <h4 className="font-serif text-base font-semibold text-[#1e3d2b]">
-            {isUrdu ? "Is hafte bimari ka khatra" : "Disease risk this week"}
+            {isUrdu ? "اس ہفتے بیماری کا خطرہ" : "Disease risk this week"}
           </h4>
         </div>
 
@@ -482,7 +487,11 @@ function DiseaseRiskCard({
         {statsParts.join(" · ")}
       </p>
 
-      <p className="mt-2 text-xs leading-relaxed text-[#2b4234] sm:text-sm">
+      <p
+        className={`mt-2 text-xs text-[#2b4234] sm:text-sm ${
+          isUrdu ? "leading-[2]" : "leading-relaxed"
+        }`}
+      >
         {riskConfig.tip}
       </p>
     </div>

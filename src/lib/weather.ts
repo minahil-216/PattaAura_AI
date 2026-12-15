@@ -45,22 +45,22 @@ async function geocodeCity(
   city: string,
   language: LanguageMode = "en"
 ): Promise<GeocodedCity> {
-  const isUrdu = language === "romanUrdu";
+  const isUrdu = language === "ur";
   const trimmed = city.trim();
   if (!trimmed) {
     throw new Error(
       isUrdu
-        ? "Baraye meharbani shehar ka naam likhein."
+        ? "براہِ کرم شہر کا نام لکھیں۔"
         : "Please enter a city name."
     );
   }
 
-  const url = `${GEOCODING_URL}?name=${encodeURIComponent(trimmed)}&count=1&language=en&format=json`;
+  const url = `${GEOCODING_URL}?name=${encodeURIComponent(trimmed)}&count=1&language=${isUrdu ? "ur" : "en"}&format=json`;
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(
       isUrdu
-        ? `Shehar talash karne mein masla aaya (${res.status}).`
+        ? `شہر تلاش کرنے میں مسئلہ آیا (${res.status})۔`
         : `Could not look up city (${res.status}).`
     );
   }
@@ -74,14 +74,14 @@ async function geocodeCity(
   ) {
     throw new Error(
       isUrdu
-        ? `"${trimmed}" nahi mil saka. Baraye meharbani spelling check karein ya qareebi shehar likhein.`
+        ? `"${trimmed}" نہیں مل سکا۔ براہِ کرم ہجے چیک کریں یا قریبی شہر لکھیں۔`
         : `Could not find "${trimmed}". Please check the spelling or try a nearby city.`
     );
   }
 
   const label = [match.name, match.admin1, match.country]
     .filter((part): part is string => Boolean(part && part.trim()))
-    .join(", ");
+    .join(isUrdu ? "، " : ", ");
 
   return {
     latitude: match.latitude,
@@ -104,8 +104,8 @@ function buildScheduleDays(
 
   if (dates.length === 0) {
     throw new Error(
-      language === "romanUrdu"
-        ? "Is maqam ke liye mausam ki maloomat dastiyab nahi hain."
+      language === "ur"
+        ? "اس مقام کے لیے موسم کی معلومات دستیاب نہیں ہیں۔"
         : "Weather forecast data was unavailable for this location."
     );
   }
@@ -242,14 +242,14 @@ export async function fetchCareScheduleByCoords(params: {
   language?: LanguageMode;
 }): Promise<CareScheduleResult> {
   const language = params.language ?? "en";
-  const isUrdu = language === "romanUrdu";
+  const isUrdu = language === "ur";
   const interval = params.wateringIntervalDays ?? DEFAULT_WATER_INTERVAL_DAYS;
   const forecastUrl = `${FORECAST_URL}?latitude=${params.latitude}&longitude=${params.longitude}&daily=precipitation_sum,precipitation_probability_max,temperature_2m_max,relative_humidity_2m_mean&timezone=auto&forecast_days=7`;
   const res = await fetch(forecastUrl);
   if (!res.ok) {
     throw new Error(
       isUrdu
-        ? `Mausam ka forecast hasil karne mein masla aaya (${res.status}).`
+        ? `موسم کی پیش گوئی حاصل کرنے میں مسئلہ آیا (${res.status})۔`
         : `Weather forecast request failed (${res.status}).`
     );
   }
@@ -264,7 +264,7 @@ export async function fetchCareScheduleByCoords(params: {
 
   return {
     plantName:
-      params.plantName.trim() || (isUrdu ? "Aapka Poda" : "Your Plant"),
+      params.plantName.trim() || (isUrdu ? "آپ کا پودا" : "Your Plant"),
     cityLabel: params.cityLabel,
     latitude: params.latitude,
     longitude: params.longitude,
