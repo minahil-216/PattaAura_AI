@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Leaf, Loader2, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Leaf, Loader2, Sparkles, Trash2 } from "lucide-react";
 import { compressImageStrongly } from "@/lib/imageCompression";
 import type { CompressedImageResult, LanguageMode } from "@/lib/types";
 
@@ -28,11 +28,43 @@ export function ImageUploader({
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isCompressing, setIsCompressing] = useState(false);
+  const [analysisStep, setAnalysisStep] = useState(0);
   const [fileErrorType, setFileErrorType] = useState<
     "invalid_type" | "unreadable" | null
   >(null);
 
   const isUrdu = language === "ur";
+
+  useEffect(() => {
+    if (!isAnalyzing) {
+      setAnalysisStep(0);
+      return;
+    }
+
+    setAnalysisStep(0);
+    const stepOneTimer = window.setTimeout(() => setAnalysisStep(1), 1600);
+    const stepTwoTimer = window.setTimeout(() => setAnalysisStep(2), 4000);
+
+    return () => {
+      window.clearTimeout(stepOneTimer);
+      window.clearTimeout(stepTwoTimer);
+    };
+  }, [isAnalyzing]);
+
+  const progressSteps = isUrdu
+    ? [
+        "پودے کی شناخت کی جا رہی ہے...",
+        "بیماری اور پتوں کا جائزہ لیا جا رہا ہے...",
+        "علاج اور دیکھ بھال کا مشورہ تیار ہو رہا ہے...",
+      ]
+    : [
+        "Identifying your plant...",
+        "Checking for leaf diseases...",
+        "Preparing care advice...",
+      ];
+
+  const activeProgressLabel =
+    progressSteps[analysisStep] ?? progressSteps[progressSteps.length - 1];
 
   const fileError =
     fileErrorType === "invalid_type"
@@ -228,16 +260,12 @@ export function ImageUploader({
             type="button"
             onClick={onAnalyze}
             disabled={isAnalyzing}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-[#d9754f] to-[#c96244] px-6 py-3.5 text-base font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:from-[#c86642] hover:to-[#b95539] hover:shadow-md active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
+            className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-[#d9754f] to-[#c96244] px-6 py-3.5 text-base font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:from-[#c86642] hover:to-[#b95539] hover:shadow-md active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-80 disabled:hover:translate-y-0"
           >
             {isAnalyzing ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" />
-                <span>
-                  {isUrdu
-                    ? "آپ کے پودے کا تجزیہ کیا جا رہا ہے..."
-                    : "Analyzing your plant..."}
-                </span>
+                <span>{activeProgressLabel}</span>
               </>
             ) : (
               <>
@@ -250,6 +278,49 @@ export function ImageUploader({
               </>
             )}
           </button>
+
+          {isAnalyzing && (
+            <div
+              aria-live="polite"
+              className="animate-soft-fade-in space-y-2 rounded-3xl border border-[#dceadf] bg-[#f7fbf7] px-4 py-3.5"
+            >
+              {progressSteps.map((stepLabel, idx) => {
+                const isDone = idx < analysisStep;
+                const isCurrent = idx === analysisStep;
+                return (
+                  <div
+                    key={stepLabel}
+                    className={`flex items-center gap-2.5 text-xs sm:text-sm ${
+                      isCurrent
+                        ? "font-semibold text-[#1e3d2b]"
+                        : isDone
+                          ? "font-medium text-[#3a7051]"
+                          : "text-[#7a9082]"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                        isDone
+                          ? "bg-[#35684b] text-white"
+                          : isCurrent
+                            ? "bg-[#fde9dc] text-[#c2633e]"
+                            : "bg-[#e7f0e8] text-[#8ba092]"
+                      }`}
+                    >
+                      {isDone ? (
+                        <Check className="h-3 w-3" />
+                      ) : isCurrent ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                      )}
+                    </span>
+                    <span>{stepLabel}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

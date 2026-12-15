@@ -11,24 +11,27 @@ export const maxDuration = 60;
 
 const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
 const MAX_IMAGE_DATA_URL_CHARS = 3.5 * 1024 * 1024;
+const PLANTNET_TIMEOUT_MS = 8_000;
+const AI_PROVIDER_TIMEOUT_MS = 15_000;
+const MAX_OUTPUT_TOKENS = 1200;
 
-const NVIDIA_MODELS = [
-  "nvidia/nemotron-3.5-super-vl-120b-a12b",
-  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-  "minimaxai/minimax-m3.1-flash",
-  "moonshotai/kimi-k3.1-pro",
-] as const;
 const GEMINI_MODELS = [
-  "gemini-3.6-flash",
-  "gemini-3-flash-preview",
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
   "gemini-3.1-flash-lite-preview",
   "gemini-flash-lite-latest",
+  "gemini-3.6-flash",
+  "gemini-3-flash-preview",
+] as const;
+const NVIDIA_MODELS = [
+  "minimaxai/minimax-m3.1-flash",
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+  "moonshotai/kimi-k3.1-pro",
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
 ] as const;
 const OPENROUTER_MODELS = [
-  "google/gemma-4-31b-it:free",
   "google/gemma-4-26b-a4b-it:free",
+  "google/gemma-4-31b-it:free",
   "nvidia/nemotron-3.5-super-vl:free",
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
 ] as const;
@@ -37,35 +40,20 @@ const GEMINI_ENDPOINT_BASE =
   "https://generativelanguage.googleapis.com/v1beta/models";
 const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 const PLANTNET_ENDPOINT = "https://my-api.plantnet.org/v2/identify/all";
-const NVIDIA_BUSY_RETRY_DELAYS_MS = [2000, 5000] as const;
-const UPSTREAM_REQUEST_TIMEOUT_MS = 30_000;
 
-type VisionProvider = "nvidia" | "gemini" | "openrouter";
+type VisionProvider = "gemini" | "nvidia" | "openrouter";
 
 interface PromptPlantContext {
   userPlantName?: string;
-  plantNetCommonName?: string;
-  plantNetScientificName?: string;
 }
 
 function buildPrompt(
   context: PromptPlantContext,
   language: LanguageMode
 ): string {
-  let plantContext: string;
-  if (context.userPlantName) {
-    plantContext = `The user identified this plant as "${context.userPlantName}". Diagnose the disease or condition for "${context.userPlantName}" only. Set "plantName.en" to the English common name (or "${context.userPlantName}"), and set "plantName.ur" to its natural common name in Urdu script (اردو رسم الخط, e.g. "ٹماٹر", "گلاب", "ایلیفینٹ بش"; NEVER Roman Urdu). If no Urdu name exists, use the English common name.`;
-  } else if (context.plantNetCommonName) {
-    plantContext = `The plant in this photo has been identified as "${context.plantNetCommonName}"${
-      context.plantNetScientificName
-        ? ` (species reference: "${context.plantNetScientificName}")`
-        : ""
-    }. Diagnose the disease or condition for this plant, set "plantName.en" to "${context.plantNetCommonName}", and provide its natural common name in Urdu script in "plantName.ur" (for example, "ایلیفینٹ بش" for Elephant Bush; NEVER Roman Urdu and NEVER English unless no Urdu name or transliteration is possible, in which case fall back to "${context.plantNetCommonName}").`;
-  } else if (context.plantNetScientificName) {
-    plantContext = `The plant in this photo belongs to the species "${context.plantNetScientificName}". Diagnose its disease or condition, and provide ONLY its common everyday name in "plantName.en" (English) and "plantName.ur" (Urdu script, e.g. "ایلیفینٹ بش"; NEVER Roman Urdu). NEVER output "${context.plantNetScientificName}" or any Latin/scientific name. If no Urdu name is possible, put the English common name in "plantName.ur".`;
-  } else {
-    plantContext = `Identify the plant using ONLY its common everyday name (never use a Latin/scientific name) in "plantName.en" (English) and "plantName.ur" (Urdu script, e.g. "ایلیفینٹ بش"; NEVER Roman Urdu), and diagnose its disease or condition from the photo. If no Urdu name is possible, put the English common name in "plantName.ur".`;
-  }
+  const plantContext = context.userPlantName
+    ? `The user identified this plant as "${context.userPlantName}". Diagnose the disease or condition for "${context.userPlantName}" only. Set "plantName.en" to the English common name (or "${context.userPlantName}"), and set "plantName.ur" to its natural common name in Urdu script (اردو رسم الخط، مثلاً "ٹماٹر"، "گلاب"، "ایلیفینٹ بش"؛ NEVER Roman Urdu). If no Urdu name exists, use the English common name.`
+    : `Identify the plant using ONLY its common everyday name (never use a Latin/scientific name) in "plantName.en" (English) and "plantName.ur" (Urdu script, e.g. "ایلیفینٹ بش"; NEVER Roman Urdu), and diagnose its disease or condition from the photo. If no Urdu name is possible, put the English common name in "plantName.ur".`;
 
   const catalogText = PRODUCT_CATALOG.map(
     (item) => `- "${item.id}": ${item.use.en}`
@@ -73,38 +61,27 @@ function buildPrompt(
 
   const languageRule =
     language === "ur"
-      ? `2. IMPORTANT — Selected language is Urdu ("ur"): Write EVERY "ur" field ("plantName.ur", "diseaseOrCondition.ur", "treatment.ur", "fertilizerOrMedicine[].reason.ur", and "whatWillImprove.ur") strictly in real, natural Urdu script (اردو رسم الخط، مثلاً "ایلیفینٹ بش" یا "پتوں پر فنگس کا اثر ہے"). NEVER use Roman Urdu (Urdu in Latin script) and NEVER mix English words into "ur" fields. Also provide the English equivalent in "en" fields.`
+      ? `2. IMPORTANT — Selected language is Urdu ("ur"): Write EVERY "ur" field ("plantName.ur", "diseaseOrCondition.ur", "treatment.ur", "fertilizerOrMedicine[].reason.ur", and "whatWillImprove.ur") strictly in real, natural Urdu script (اردو رسم الخط، مثلاً "ایلیفینٹ بش" یا "پتوں پر فنگس کا اثر ہے"). NEVER use Roman Urdu (Urdu in Latin script) and NEVER mix English words into "ur" fields. Also fill "en" fields concisely in English.`
       : `2. Provide every text field in both English ("en") and natural Urdu script ("ur", e.g. "ایلیفینٹ بش"). NEVER use Roman Urdu anywhere.`;
 
-  return `You are PattaAura AI, a plant & leaf disease detection assistant.
+  return `You are PattaAura AI, a fast plant & leaf disease assistant.
 ${plantContext}
-Analyze the uploaded photo and reply with VALID JSON ONLY. Do not include markdown code fences, explanations, or any text outside the JSON object.
+Analyze the photo and reply with COMPACT single-line JSON ONLY (no markdown fences, no extra whitespace, no text outside JSON).
 
 Allowed Product Catalog (choose ONLY from these IDs, maximum 3):
 ${catalogText}
 
 Rules:
-1. If the photo is NOT a plant/leaf, or is too blurry, dark, or unclear to diagnose reliably, set "isPlantOrLeaf" accordingly and set "confidence" below 50.
+1. If the photo is NOT a plant/leaf or is too unclear, set "isPlantOrLeaf" accordingly and "confidence" below 50.
 ${languageRule}
-3. Never include scientific/Latin plant names anywhere in your JSON output; always use common everyday plant names.
-4. For "fertilizerOrMedicine", choose ONLY product IDs from the Allowed Product Catalog above (maximum 3 items), each with a short "reason" in both "en" (English) and "ur" (pure Urdu script, no Roman Urdu or English) explaining why it fits. Never invent or name any other product, brand, or chemical.
-5. If no catalog product is needed or appropriate (for example overwatering, root rot, heat/sun stress, or a healthy plant), return "fertilizerOrMedicine": [] and provide care advice in "treatment" (such as stopping watering, improving drainage, and removing damaged leaves).
-6. Return this exact JSON structure:
-{
-  "isPlantOrLeaf": true,
-  "plantName": { "en": "Elephant Bush", "ur": "ایلیفینٹ بش" },
-  "diseaseOrCondition": { "en": "...", "ur": "..." },
-  "isHealthy": false,
-  "confidence": 85,
-  "treatment": { "en": "...", "ur": "..." },
-  "fertilizerOrMedicine": [
-    {
-      "id": "neem-oil",
-      "reason": { "en": "...", "ur": "..." }
-    }
-  ],
-  "whatWillImprove": { "en": "...", "ur": "..." }
-}`;
+3. Never output scientific/Latin plant names; use common everyday names only.
+4. Keep every text field short and direct:
+   - "diseaseOrCondition": 1 short sentence.
+   - "treatment": at most 3 short, practical care tips in 1–2 concise sentences.
+   - "fertilizerOrMedicine": at most 3 product IDs from the catalog above, each with 1 short phrase for "reason" (or [] if none needed). Never invent products.
+   - "whatWillImprove": 1 short sentence.
+5. Exact JSON keys:
+{"isPlantOrLeaf":true,"plantName":{"en":"Elephant Bush","ur":"ایلیفینٹ بش"},"diseaseOrCondition":{"en":"...","ur":"..."},"isHealthy":false,"confidence":85,"treatment":{"en":"...","ur":"..."},"fertilizerOrMedicine":[{"id":"neem-oil","reason":{"en":"...","ur":"..."}}],"whatWillImprove":{"en":"...","ur":"..."}}`;
 }
 
 interface PlantNetApiResponse {
@@ -201,10 +178,6 @@ interface PlantNetMatch {
   score: number;
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 function decodeImageDataUrl(dataUrl: string): {
   buffer: Buffer;
   mimeType: string;
@@ -232,13 +205,17 @@ function decodeImageDataUrl(dataUrl: string): {
 async function identifyWithPlantNet(
   imageDataUrl: string
 ): Promise<PlantNetMatch | null> {
+  const startMs = Date.now();
   const plantNetKey = process.env.PLANTNET_API_KEY;
   if (!plantNetKey || plantNetKey === "your_plantnet_api_key_here") {
-    console.warn(
-      "[PattaAura /api/analyze] PLANTNET_API_KEY not configured; falling back to AI identification."
+    console.log(
+      `[PattaAura /api/analyze] Timing Pl@ntNet: ${Date.now() - startMs}ms (outcome: skipped_unconfigured)`
     );
     return null;
   }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), PLANTNET_TIMEOUT_MS);
 
   try {
     const { buffer, mimeType, filename } = decodeImageDataUrl(imageDataUrl);
@@ -251,14 +228,18 @@ async function identifyWithPlantNet(
     const response = await fetch(url, {
       method: "POST",
       body: formData,
+      signal: controller.signal,
     });
 
     if (!response.ok) {
       const errText = await response.text();
-      console.warn("[PattaAura /api/analyze] Pl@ntNet error, falling back:", {
+      console.warn("[PattaAura /api/analyze] Pl@ntNet HTTP error, continuing:", {
         status: response.status,
-        body: errText.slice(0, 300),
+        body: errText.slice(0, 200),
       });
+      console.log(
+        `[PattaAura /api/analyze] Timing Pl@ntNet: ${Date.now() - startMs}ms (outcome: http_${response.status})`
+      );
       return null;
     }
 
@@ -267,8 +248,8 @@ async function identifyWithPlantNet(
     const scientificName = top?.species?.scientificNameWithoutAuthor?.trim();
 
     if (!top || typeof top.score !== "number" || !scientificName) {
-      console.warn(
-        "[PattaAura /api/analyze] Pl@ntNet returned no species match; falling back."
+      console.log(
+        `[PattaAura /api/analyze] Timing Pl@ntNet: ${Date.now() - startMs}ms (outcome: no_match)`
       );
       return null;
     }
@@ -283,10 +264,9 @@ async function identifyWithPlantNet(
         ) || undefined;
     const score = Math.max(0, Math.min(100, Math.round(top.score * 100)));
 
-    console.log("[PattaAura /api/analyze] Pl@ntNet match:", {
-      commonName: commonName ?? null,
-      score,
-    });
+    console.log(
+      `[PattaAura /api/analyze] Timing Pl@ntNet: ${Date.now() - startMs}ms (outcome: matched, score=${score})`
+    );
 
     return {
       scientificName,
@@ -294,20 +274,28 @@ async function identifyWithPlantNet(
       score,
     };
   } catch (err) {
+    const isAbort =
+      err instanceof Error &&
+      (err.name === "AbortError" || err.name === "TimeoutError");
     console.warn(
-      "[PattaAura /api/analyze] Pl@ntNet request failed, falling back:",
-      err instanceof Error ? err.message : err
+      `[PattaAura /api/analyze] Timing Pl@ntNet: ${Date.now() - startMs}ms (outcome: ${
+        isAbort ? "timeout_8s" : "error"
+      })`
     );
     return null;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
 class ModelFallbackError extends Error {
   status: number;
+  moveToNextProvider: boolean;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, moveToNextProvider = false) {
     super(message);
     this.status = status;
+    this.moveToNextProvider = moveToNextProvider;
   }
 }
 
@@ -315,7 +303,6 @@ interface ProviderRequestConfig {
   provider: VisionProvider;
   label: string;
   models: readonly string[];
-  busyRetryDelaysMs: readonly number[];
   buildRequest: (model: string) => {
     endpoint: string;
     headers: Record<string, string>;
@@ -344,7 +331,7 @@ function buildChatCompletionsRequest(
       model,
       temperature: 0.2,
       top_p: 0.7,
-      max_tokens: 4096,
+      max_tokens: MAX_OUTPUT_TOKENS,
       stream: false,
       messages: [
         {
@@ -367,134 +354,87 @@ function buildChatCompletionsRequest(
   });
 }
 
-async function fetchWithTimeout(
-  url: string,
-  init: RequestInit,
-  timeoutMs: number,
-  providerLabel: string,
-  model: string
+async function fetchSingleModelOnce(
+  config: ProviderRequestConfig,
+  model: string,
+  signal: AbortSignal
 ): Promise<Response> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const { label, buildRequest } = config;
+  const { endpoint, headers, body } = buildRequest(model);
 
+  let response: Response;
   try {
-    return await fetch(url, {
-      ...init,
-      signal: controller.signal,
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body,
+      signal,
     });
   } catch (err) {
     const isAbort =
-      err instanceof Error &&
-      (err.name === "AbortError" || err.name === "TimeoutError");
+      signal.aborted ||
+      (err instanceof Error &&
+        (err.name === "AbortError" || err.name === "TimeoutError"));
     const reason = isAbort
-      ? `timed out after ${timeoutMs / 1000}s`
+      ? `timed out after ${AI_PROVIDER_TIMEOUT_MS / 1000}s`
       : err instanceof Error
         ? err.message
         : String(err);
-    console.error(
-      `[PattaAura /api/analyze] ${providerLabel} request error:`,
-      { model, reason }
+    console.warn(
+      `[PattaAura /api/analyze] ${label} request failed (${model}): ${reason}`
     );
     throw new ModelFallbackError(
-      `${providerLabel} model ${model} ${reason}`,
-      isAbort ? 504 : 503
+      `${label} model ${model} ${reason}`,
+      isAbort ? 504 : 503,
+      true
     );
-  } finally {
-    clearTimeout(timeoutId);
-  }
-}
-
-async function fetchSingleModelWithRetry(
-  config: ProviderRequestConfig,
-  model: string,
-  attempt: number
-): Promise<Response> {
-  const { label, busyRetryDelaysMs, buildRequest } = config;
-  const { endpoint, headers, body } = buildRequest(model);
-
-  for (let busyRetry = 0; busyRetry <= busyRetryDelaysMs.length; busyRetry++) {
-    const response = await fetchWithTimeout(
-      endpoint,
-      {
-        method: "POST",
-        headers,
-        body,
-      },
-      UPSTREAM_REQUEST_TIMEOUT_MS,
-      label,
-      model
-    );
-
-    if (
-      response.status === 410 ||
-      response.status === 403 ||
-      response.status === 408 ||
-      response.status === 504 ||
-      ((config.provider === "openrouter" || config.provider === "gemini") &&
-        (response.status === 404 || response.status === 502))
-    ) {
-      const errText = await response.text();
-      console.error(
-        `[PattaAura /api/analyze] ${label} fallbackable HTTP ${response.status}:`,
-        {
-          model,
-          attempt,
-          status: response.status,
-          body: errText.slice(0, 500),
-        }
-      );
-      throw new ModelFallbackError(
-        `Model ${model} returned HTTP ${response.status}`,
-        response.status
-      );
-    }
-
-    if (response.status === 503 || response.status === 429) {
-      const errText = await response.text();
-      console.error(
-        `[PattaAura /api/analyze] ${label} busy/rate-limit HTTP error:`,
-        {
-          model,
-          attempt,
-          busyAttempt: busyRetry + 1,
-          status: response.status,
-          body: errText.slice(0, 500),
-        }
-      );
-
-      if (busyRetry < busyRetryDelaysMs.length) {
-        const delayMs = busyRetryDelaysMs[busyRetry];
-        console.warn(
-          `[PattaAura /api/analyze] Retrying ${model} in ${delayMs / 1000}s after HTTP ${response.status}.`
-        );
-        await sleep(delayMs);
-        continue;
-      }
-
-      throw new ModelFallbackError(
-        `Model ${model} exhausted retries on HTTP ${response.status}`,
-        response.status
-      );
-    }
-
-    if (!response.ok) {
-      const errText = await response.text();
-      console.error(`[PattaAura /api/analyze] ${label} HTTP error:`, {
-        model,
-        attempt,
-        status: response.status,
-        body: errText.slice(0, 500),
-      });
-      throw new UpstreamHttpError(
-        `${label} API error (${response.status}): ${errText.slice(0, 300)}`,
-        502
-      );
-    }
-
-    return response;
   }
 
-  throw new ModelFallbackError(`Model ${model} exhausted retries`, 503);
+  if (response.status === 503 || response.status === 429 || response.status === 408 || response.status === 504) {
+    const errText = await response.text();
+    console.warn(
+      `[PattaAura /api/analyze] ${label} busy/timeout HTTP ${response.status} on ${model}; moving to next provider:`,
+      errText.slice(0, 200)
+    );
+    throw new ModelFallbackError(
+      `Model ${model} returned HTTP ${response.status}`,
+      response.status,
+      true
+    );
+  }
+
+  if (
+    response.status === 410 ||
+    response.status === 403 ||
+    ((config.provider === "openrouter" || config.provider === "gemini") &&
+      (response.status === 404 || response.status === 502))
+  ) {
+    const errText = await response.text();
+    console.warn(
+      `[PattaAura /api/analyze] ${label} unavailable model HTTP ${response.status} on ${model}:`,
+      errText.slice(0, 200)
+    );
+    throw new ModelFallbackError(
+      `Model ${model} returned HTTP ${response.status}`,
+      response.status,
+      false
+    );
+  }
+
+  if (!response.ok) {
+    const errText = await response.text();
+    console.error(`[PattaAura /api/analyze] ${label} HTTP error:`, {
+      model,
+      status: response.status,
+      body: errText.slice(0, 200),
+    });
+    throw new UpstreamHttpError(
+      `${label} API error (${response.status}): ${errText.slice(0, 200)}`,
+      502
+    );
+  }
+
+  return response;
 }
 
 function finalizeDiagnosis(
@@ -604,89 +544,78 @@ function parseGeminiResponse(
   );
 }
 
-async function requestNvidiaDiagnosisOnce(
-  apiKey: string,
-  imageDataUrl: string,
-  promptText: string,
-  attempt: number,
-  language: LanguageMode
-): Promise<DiagnosisResponse> {
-  const config: ProviderRequestConfig = {
-    provider: "nvidia",
-    label: "NVIDIA",
-    models: NVIDIA_MODELS,
-    busyRetryDelaysMs: NVIDIA_BUSY_RETRY_DELAYS_MS,
-    buildRequest: buildChatCompletionsRequest(
-      NVIDIA_ENDPOINT,
-      apiKey,
-      imageDataUrl,
-      promptText
-    ),
-  };
-
-  for (let i = 0; i < config.models.length; i++) {
-    const model = config.models[i];
-    try {
-      const response = await fetchSingleModelWithRetry(config, model, attempt);
-      const data = (await response.json()) as NvidiaCompletionResponse;
-      return parseCompletionResponse(
-        config.provider,
-        config.label,
-        model,
-        attempt,
-        data
-      );
-    } catch (err) {
-      if (err instanceof ModelFallbackError) {
-        if (i < config.models.length - 1) {
-          console.warn(
-            `[PattaAura /api/analyze] Falling back from ${model} (HTTP ${err.status}) to ${config.models[i + 1]}.`
-          );
-        }
-        continue;
-      }
-      throw err;
-    }
-  }
-
-  throw new UpstreamBusyError(getBusyErrorMessage(language), 503);
-}
-
-async function executeFallbackProvider<TResponse>(
+async function executeProvider<TResponse>(
   config: ProviderRequestConfig,
   parseResponse: (model: string, data: TResponse) => DiagnosisResponse,
   language: LanguageMode
 ): Promise<DiagnosisResponse> {
-  for (let i = 0; i < config.models.length; i++) {
-    const model = config.models[i];
-    try {
-      const response = await fetchSingleModelWithRetry(config, model, 1);
-      const data = (await response.json()) as TResponse;
-      return parseResponse(model, data);
-    } catch (err) {
-      if (
-        err instanceof ModelFallbackError ||
-        err instanceof RetryableDiagnosisError
-      ) {
-        if (i < config.models.length - 1) {
-          console.warn(
-            `[PattaAura /api/analyze] Falling back from ${config.label} ${model} (${err.message}) to ${config.models[i + 1]}.`
-          );
-        }
-        continue;
-      }
-      if (err instanceof UpstreamHttpError) {
-        console.error(
-          `[PattaAura /api/analyze] ${config.label} non-retryable error on ${model}:`,
-          err.message
-        );
-        break;
-      }
-      throw err;
-    }
-  }
+  const providerStartMs = Date.now();
+  const controller = new AbortController();
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    AI_PROVIDER_TIMEOUT_MS
+  );
 
-  throw new UpstreamBusyError(getBusyErrorMessage(language), 503);
+  try {
+    for (let i = 0; i < config.models.length; i++) {
+      const model = config.models[i];
+      try {
+        const response = await fetchSingleModelOnce(
+          config,
+          model,
+          controller.signal
+        );
+        const data = (await response.json()) as TResponse;
+        const parsed = parseResponse(model, data);
+        console.log(
+          `[PattaAura /api/analyze] Timing ${config.label}: ${Date.now() - providerStartMs}ms (model=${model}, outcome=success)`
+        );
+        return parsed;
+      } catch (err) {
+        if (err instanceof ModelFallbackError) {
+          if (err.moveToNextProvider || controller.signal.aborted) {
+            console.log(
+              `[PattaAura /api/analyze] Timing ${config.label}: ${Date.now() - providerStartMs}ms (model=${model}, outcome=fallback_provider)`
+            );
+            throw new UpstreamBusyError(getBusyErrorMessage(language), 503);
+          }
+          if (i < config.models.length - 1) {
+            console.warn(
+              `[PattaAura /api/analyze] ${config.label} switching model from ${model} to ${config.models[i + 1]}.`
+            );
+            continue;
+          }
+          console.log(
+            `[PattaAura /api/analyze] Timing ${config.label}: ${Date.now() - providerStartMs}ms (outcome=models_exhausted)`
+          );
+          throw new UpstreamBusyError(getBusyErrorMessage(language), 503);
+        }
+
+        if (err instanceof RetryableDiagnosisError) {
+          console.log(
+            `[PattaAura /api/analyze] Timing ${config.label}: ${Date.now() - providerStartMs}ms (model=${model}, outcome=invalid_output)`
+          );
+          throw new UpstreamBusyError(getBusyErrorMessage(language), 503);
+        }
+
+        if (err instanceof UpstreamHttpError) {
+          console.log(
+            `[PattaAura /api/analyze] Timing ${config.label}: ${Date.now() - providerStartMs}ms (model=${model}, outcome=http_error)`
+          );
+          throw new UpstreamBusyError(getBusyErrorMessage(language), 503);
+        }
+
+        throw err;
+      }
+    }
+
+    console.log(
+      `[PattaAura /api/analyze] Timing ${config.label}: ${Date.now() - providerStartMs}ms (outcome=exhausted)`
+    );
+    throw new UpstreamBusyError(getBusyErrorMessage(language), 503);
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 async function requestGeminiDiagnosis(
@@ -696,8 +625,8 @@ async function requestGeminiDiagnosis(
 ): Promise<DiagnosisResponse> {
   const geminiKey = process.env.GEMINI_API_KEY;
   if (!geminiKey || geminiKey === "your_gemini_api_key_here") {
-    console.warn(
-      "[PattaAura /api/analyze] GEMINI_API_KEY not configured; falling back to OpenRouter."
+    console.log(
+      "[PattaAura /api/analyze] Timing Gemini: 0ms (outcome=skipped_unconfigured)"
     );
     throw new UpstreamBusyError(getBusyErrorMessage(language), 503);
   }
@@ -709,7 +638,6 @@ async function requestGeminiDiagnosis(
     provider: "gemini",
     label: "Gemini",
     models: GEMINI_MODELS,
-    busyRetryDelaysMs: [],
     buildRequest: (model: string) => ({
       endpoint: `${GEMINI_ENDPOINT_BASE}/${encodeURIComponent(model)}:generateContent`,
       headers: {
@@ -735,19 +663,48 @@ async function requestGeminiDiagnosis(
         generationConfig: {
           temperature: 0.2,
           topP: 0.7,
-          maxOutputTokens: 4096,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
         },
       }),
     }),
   };
 
-  console.warn(
-    "[PattaAura /api/analyze] All NVIDIA models failed; falling back to Gemini."
-  );
-
-  return executeFallbackProvider<GeminiGenerateContentResponse>(
+  return executeProvider<GeminiGenerateContentResponse>(
     config,
     (model, data) => parseGeminiResponse(model, 1, data),
+    language
+  );
+}
+
+async function requestNvidiaDiagnosis(
+  imageDataUrl: string,
+  promptText: string,
+  language: LanguageMode
+): Promise<DiagnosisResponse> {
+  const nvidiaKey = process.env.NVIDIA_API_KEY;
+  if (!nvidiaKey || nvidiaKey === "your_nvidia_api_key_here") {
+    console.log(
+      "[PattaAura /api/analyze] Timing NVIDIA: 0ms (outcome=skipped_unconfigured)"
+    );
+    throw new UpstreamBusyError(getBusyErrorMessage(language), 503);
+  }
+
+  const config: ProviderRequestConfig = {
+    provider: "nvidia",
+    label: "NVIDIA",
+    models: NVIDIA_MODELS,
+    buildRequest: buildChatCompletionsRequest(
+      NVIDIA_ENDPOINT,
+      nvidiaKey,
+      imageDataUrl,
+      promptText
+    ),
+  };
+
+  return executeProvider<NvidiaCompletionResponse>(
+    config,
+    (model, data) =>
+      parseCompletionResponse(config.provider, config.label, model, 1, data),
     language
   );
 }
@@ -759,8 +716,8 @@ async function requestOpenRouterDiagnosis(
 ): Promise<DiagnosisResponse> {
   const openRouterKey = process.env.OPENROUTER_API_KEY;
   if (!openRouterKey || openRouterKey === "your_openrouter_api_key_here") {
-    console.warn(
-      "[PattaAura /api/analyze] OPENROUTER_API_KEY not configured; cannot fall back to OpenRouter."
+    console.log(
+      "[PattaAura /api/analyze] Timing OpenRouter: 0ms (outcome=skipped_unconfigured)"
     );
     throw new UpstreamBusyError(getBusyErrorMessage(language), 503);
   }
@@ -769,7 +726,6 @@ async function requestOpenRouterDiagnosis(
     provider: "openrouter",
     label: "OpenRouter",
     models: OPENROUTER_MODELS,
-    busyRetryDelaysMs: [],
     buildRequest: buildChatCompletionsRequest(
       OPENROUTER_ENDPOINT,
       openRouterKey,
@@ -778,16 +734,37 @@ async function requestOpenRouterDiagnosis(
     ),
   };
 
-  console.warn(
-    "[PattaAura /api/analyze] All Gemini models failed; falling back to OpenRouter."
-  );
-
-  return executeFallbackProvider<NvidiaCompletionResponse>(
+  return executeProvider<NvidiaCompletionResponse>(
     config,
     (model, data) =>
       parseCompletionResponse(config.provider, config.label, model, 1, data),
     language
   );
+}
+
+async function runAiDiagnosis(
+  imageDataUrl: string,
+  promptText: string,
+  language: LanguageMode
+): Promise<DiagnosisResponse> {
+  const providers = [
+    () => requestGeminiDiagnosis(imageDataUrl, promptText, language),
+    () => requestNvidiaDiagnosis(imageDataUrl, promptText, language),
+    () => requestOpenRouterDiagnosis(imageDataUrl, promptText, language),
+  ];
+
+  for (const invokeProvider of providers) {
+    try {
+      return await invokeProvider();
+    } catch (err) {
+      if (err instanceof UpstreamBusyError) {
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  throw new UpstreamBusyError(getBusyErrorMessage(language), 503);
 }
 
 function isSameAsScientificName(
@@ -813,18 +790,31 @@ function isInvalidUrduPlantName(
 }
 
 export async function POST(request: Request) {
+  const requestStartMs = Date.now();
   let language: LanguageMode = getLanguageFromHeader(request);
   let plantNetMatch: PlantNetMatch | null = null;
 
   try {
-    const apiKey = process.env.NVIDIA_API_KEY;
-    if (!apiKey || apiKey === "your_nvidia_api_key_here") {
+    const hasGemini =
+      Boolean(process.env.GEMINI_API_KEY) &&
+      process.env.GEMINI_API_KEY !== "your_gemini_api_key_here";
+    const hasNvidia =
+      Boolean(process.env.NVIDIA_API_KEY) &&
+      process.env.NVIDIA_API_KEY !== "your_nvidia_api_key_here";
+    const hasOpenRouter =
+      Boolean(process.env.OPENROUTER_API_KEY) &&
+      process.env.OPENROUTER_API_KEY !== "your_openrouter_api_key_here";
+
+    if (!hasGemini && !hasNvidia && !hasOpenRouter) {
+      console.log(
+        `[PattaAura /api/analyze] Timing total: ${Date.now() - requestStartMs}ms (status=500_unconfigured)`
+      );
       return NextResponse.json(
         {
           error:
             language === "ur"
               ? "اے آئی سروس ترتیب نہیں دی گئی۔ براہِ کرم سرور کی ترتیب چیک کریں۔"
-              : "NVIDIA_API_KEY is not configured. Please add your key to .env.local and restart the server.",
+              : "No AI provider key is configured. Please add your key to .env.local and restart the server.",
         },
         { status: 500 }
       );
@@ -908,66 +898,32 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!userPlantName) {
-      plantNetMatch = await identifyWithPlantNet(imageDataUrl);
-    }
-
     const promptText = buildPrompt(
       {
         userPlantName: userPlantName || undefined,
-        plantNetCommonName: plantNetMatch?.commonName,
-        plantNetScientificName: plantNetMatch?.scientificName,
       },
       language
     );
 
-    let diagnosis: DiagnosisResponse;
-    try {
-      try {
-        diagnosis = await requestNvidiaDiagnosisOnce(
-          apiKey,
-          imageDataUrl,
-          promptText,
-          1,
-          language
-        );
-      } catch (firstErr) {
-        if (!(firstErr instanceof RetryableDiagnosisError)) {
-          throw firstErr;
-        }
-        console.warn(
-          "[PattaAura /api/analyze] Retrying once after parse/response failure:",
-          firstErr.message
-        );
-        diagnosis = await requestNvidiaDiagnosisOnce(
-          apiKey,
-          imageDataUrl,
-          promptText,
-          2,
-          language
-        );
-      }
-    } catch (nvidiaErr) {
-      if (!(nvidiaErr instanceof UpstreamBusyError)) {
-        throw nvidiaErr;
-      }
-      try {
-        diagnosis = await requestGeminiDiagnosis(
-          imageDataUrl,
-          promptText,
-          language
-        );
-      } catch (geminiErr) {
-        if (!(geminiErr instanceof UpstreamBusyError)) {
-          throw geminiErr;
-        }
-        diagnosis = await requestOpenRouterDiagnosis(
-          imageDataUrl,
-          promptText,
-          language
-        );
-      }
+    const plantNetPromise = userPlantName
+      ? Promise.resolve<PlantNetMatch | null>(null)
+      : identifyWithPlantNet(imageDataUrl);
+    const aiPromise = runAiDiagnosis(imageDataUrl, promptText, language);
+
+    const [plantNetSettled, aiSettled] = await Promise.allSettled([
+      plantNetPromise,
+      aiPromise,
+    ]);
+
+    if (plantNetSettled.status === "fulfilled") {
+      plantNetMatch = plantNetSettled.value;
     }
+
+    if (aiSettled.status === "rejected") {
+      throw aiSettled.reason;
+    }
+
+    const diagnosis = aiSettled.value;
 
     if (userPlantName) {
       const commonEn =
@@ -1036,6 +992,9 @@ export async function POST(request: Request) {
       };
     }
 
+    console.log(
+      `[PattaAura /api/analyze] Timing total: ${Date.now() - requestStartMs}ms (status=200)`
+    );
     return NextResponse.json({ diagnosis });
   } catch (error) {
     if (error instanceof UpstreamBusyError) {
@@ -1048,6 +1007,9 @@ export async function POST(request: Request) {
               score: plantNetMatch.score,
             }
           : null;
+      console.log(
+        `[PattaAura /api/analyze] Timing total: ${Date.now() - requestStartMs}ms (status=${error.status}_busy)`
+      );
       return NextResponse.json(
         {
           error: getBusyErrorMessage(language),
@@ -1061,6 +1023,9 @@ export async function POST(request: Request) {
     }
     if (error instanceof RetryableDiagnosisError) {
       console.error("[PattaAura /api/analyze] Retryable error:", error.message);
+      console.log(
+        `[PattaAura /api/analyze] Timing total: ${Date.now() - requestStartMs}ms (status=${error.status})`
+      );
       return NextResponse.json(
         {
           error:
@@ -1073,6 +1038,9 @@ export async function POST(request: Request) {
     }
     if (error instanceof UpstreamHttpError) {
       console.error("[PattaAura /api/analyze] Upstream error:", error.message);
+      console.log(
+        `[PattaAura /api/analyze] Timing total: ${Date.now() - requestStartMs}ms (status=${error.status})`
+      );
       return NextResponse.json(
         {
           error:
@@ -1084,6 +1052,9 @@ export async function POST(request: Request) {
       );
     }
     console.error("[PattaAura /api/analyze] Unexpected error:", error);
+    console.log(
+      `[PattaAura /api/analyze] Timing total: ${Date.now() - requestStartMs}ms (status=500)`
+    );
     const message =
       language === "ur"
         ? "تجزیے کے دوران غیر متوقع مسئلہ پیش آیا۔ براہِ کرم دوبارہ کوشش کریں۔"

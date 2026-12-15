@@ -6,6 +6,11 @@ import { DiagnosisResult } from "@/components/DiagnosisResult";
 import { ImageUploader } from "@/components/ImageUploader";
 import { MyPlantsSection } from "@/components/MyPlantsSection";
 import {
+  getCachedDiagnosis,
+  hashImageDataUrl,
+  setCachedDiagnosis,
+} from "@/lib/analysisCache";
+import {
   addSavedPlant,
   getSavedPlants,
   markPlantWateredToday,
@@ -86,10 +91,18 @@ export default function HomePage() {
   async function handleAnalyze() {
     if (!compressedImage) return;
 
-    setIsAnalyzing(true);
     setError(null);
     setIsBusyError(false);
     setBusyPlantIdentification(null);
+
+    const imageHash = await hashImageDataUrl(compressedImage.dataUrl);
+    const cached = getCachedDiagnosis(imageHash, plantName, language);
+    if (cached) {
+      setDiagnosis(cached);
+      return;
+    }
+
+    setIsAnalyzing(true);
     setDiagnosis(null);
 
     try {
@@ -157,6 +170,7 @@ export default function HomePage() {
         );
       }
 
+      setCachedDiagnosis(imageHash, plantName, language, data.diagnosis);
       setDiagnosis(data.diagnosis);
     } catch (err) {
       const rawMessage = err instanceof Error ? err.message : "";

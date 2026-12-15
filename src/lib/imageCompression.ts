@@ -1,7 +1,7 @@
 import type { CompressedImageResult } from "./types";
 
-const MAX_DIMENSION = 1024;
-const QUALITY_STEPS = [0.85, 0.75, 0.65] as const;
+const MAX_DIMENSION = 768;
+const QUALITY_STEPS = [0.8, 0.7, 0.6] as const;
 const TARGET_MAX_BYTES = Math.round(1.5 * 1024 * 1024);
 
 interface LoadedDrawable {
@@ -103,8 +103,8 @@ function estimateDataUrlBytes(dataUrl: string): number {
 }
 
 /**
- * Resizes an image client-side (longest side at most 1024px) respecting EXIF
- * orientation and re-encodes as JPEG (quality 0.85, stepping down to 0.75 / 0.65
+ * Resizes an image client-side (longest side at most 768px) respecting EXIF
+ * orientation and re-encodes as JPEG (quality 0.8, stepping down to 0.7 / 0.6
  * if larger than ~1.5 MB).
  */
 export async function compressImageStrongly(
