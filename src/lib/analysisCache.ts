@@ -1,6 +1,6 @@
 import type { DiagnosisResponse, LanguageMode } from "./types";
 
-const SESSION_CACHE_KEY = "pattaaura_analysis_cache_v1";
+const SESSION_CACHE_KEY = "pattaaura_analysis_cache_v2";
 const MAX_CACHED_ENTRIES = 20;
 
 const memoryCache = new Map<string, DiagnosisResponse>();

@@ -5,13 +5,24 @@ export interface BilingualText {
   ur: string;
 }
 
+export type ProductCategory = "fertilizer" | "fungicide" | "insecticide";
+
+export type IssueCategory =
+  | "healthy"
+  | "fungal_or_bacterial"
+  | "pest_or_insect"
+  | "nutrient_deficiency"
+  | "watering_or_environmental"
+  | "viral"
+  | "uncertain";
+
 export interface RecommendedProduct {
   id: string;
   name: BilingualText;
   use: BilingualText;
   reason: BilingualText;
   darazKeyword: string;
-  type: "fertilizer" | "medicine" | "organic";
+  type: ProductCategory;
 }
 
 export interface PlantIdentification {
@@ -28,6 +39,8 @@ export interface DiagnosisResponse {
   isHealthy: boolean;
   confidence: number;
   confidenceLevel: "high" | "medium" | "low";
+  issueCategory?: IssueCategory;
+  isDiagnosisUncertain?: boolean;
   treatment: BilingualText;
   fertilizerOrMedicine: RecommendedProduct[];
   whatWillImprove: BilingualText;

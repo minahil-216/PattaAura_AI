@@ -8,13 +8,19 @@ import type {
  * Formats product category names strictly in the selected language.
  */
 export function formatProductTypeLabel(
-  type: RecommendedProduct["type"],
+  type: RecommendedProduct["type"] | string,
   language: LanguageMode
 ): string {
   const isUrdu = language === "ur";
   if (type === "fertilizer") return isUrdu ? "کھاد" : "Fertilizer";
+  if (type === "fungicide") {
+    return isUrdu ? "فنجی سائیڈ (فنگس کش)" : "Fungicide";
+  }
+  if (type === "insecticide") {
+    return isUrdu ? "کیڑے مار دوائی" : "Insecticide";
+  }
   if (type === "organic") return isUrdu ? "قدرتی" : "Organic";
-  return isUrdu ? "دوائی" : "Medicine";
+  return isUrdu ? "دوائی" : "Treatment";
 }
 
 /**
@@ -40,6 +46,12 @@ export function buildDiagnosisWhatsAppMessage(
     ? diagnosis.treatment.ur
     : diagnosis.treatment.en;
 
+  const isUncertain =
+    Boolean(diagnosis.isDiagnosisUncertain) ||
+    !diagnosis.isPlantOrLeaf ||
+    diagnosis.confidence < 60 ||
+    diagnosis.confidenceLevel === "low";
+
   const productsLines =
     diagnosis.fertilizerOrMedicine.length > 0
       ? diagnosis.fertilizerOrMedicine.map((item) => {
@@ -48,7 +60,13 @@ export function buildDiagnosisWhatsAppMessage(
           const usage = isUrdu ? item.reason.ur : item.reason.en;
           return `- ${productName} (${typeLabel}): ${usage}`;
         })
-      : [isUrdu ? "- کوئی نہیں" : "- None"];
+      : isUncertain
+        ? [
+            isUrdu
+              ? "- تشخیص واضح نہ ہونے کی وجہ سے ابھی کسی پروڈکٹ کی تصدیق نہیں کی جا سکتی۔"
+              : "- Diagnosis is uncertain, so a product recommendation cannot be confirmed yet.",
+          ]
+        : [isUrdu ? "- ابھی کسی کھاد یا دوائی کی ضرورت نہیں" : "- None needed"];
 
   if (isUrdu) {
     return [
@@ -56,9 +74,10 @@ export function buildDiagnosisWhatsAppMessage(
       `پودا: ${plantName}`,
       `حالت: ${condition}`,
       `علاج: ${treatment}`,
-      "تجویز کردہ کھاد یا دوائی:",
+      "تجویز کردہ مصنوعات:",
       ...productsLines,
       "",
+      "نوٹ: خوراک اور استعمال کے لیے پروڈکٹ کے پیکٹ پر دی گئی ہدایات پر عمل کریں۔",
       "وضاحت: یہ صرف اے آئی مشورہ ہے، کسی ماہرِ زراعت کے مشورے کا متبادل نہیں۔",
     ].join("\n");
   }
@@ -71,7 +90,7 @@ export function buildDiagnosisWhatsAppMessage(
     "Recommended Products:",
     ...productsLines,
     "",
-    "Note: This is AI advice only and not a substitute for an agricultural expert.",
+    "Note: Follow the product label for dosage and instructions. This is AI advice only and not a substitute for an agricultural expert.",
   ].join("\n");
 }
 

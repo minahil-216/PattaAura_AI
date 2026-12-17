@@ -55,9 +55,21 @@ function buildPrompt(
     ? `The user identified this plant as "${context.userPlantName}". Diagnose the disease or condition for "${context.userPlantName}" only. Set "plantName.en" to the English common name (or "${context.userPlantName}"), and set "plantName.ur" to its natural common name in Urdu script (اردو رسم الخط، مثلاً "ٹماٹر"، "گلاب"، "ایلیفینٹ بش"؛ NEVER Roman Urdu). If no Urdu name exists, use the English common name.`
     : `Identify the plant using ONLY its common everyday name (never use a Latin/scientific name) in "plantName.en" (English) and "plantName.ur" (Urdu script, e.g. "ایلیفینٹ بش"; NEVER Roman Urdu), and diagnose its disease or condition from the photo. If no Urdu name is possible, put the English common name in "plantName.ur".`;
 
-  const catalogText = PRODUCT_CATALOG.map(
-    (item) => `- "${item.id}": ${item.use.en}`
-  ).join("\n");
+  const fertilizersText = PRODUCT_CATALOG.filter(
+    (item) => item.type === "fertilizer"
+  )
+    .map((item) => `  - "${item.id}": ${item.use.en}`)
+    .join("\n");
+  const fungicidesText = PRODUCT_CATALOG.filter(
+    (item) => item.type === "fungicide"
+  )
+    .map((item) => `  - "${item.id}": ${item.use.en}`)
+    .join("\n");
+  const insecticidesText = PRODUCT_CATALOG.filter(
+    (item) => item.type === "insecticide"
+  )
+    .map((item) => `  - "${item.id}": ${item.use.en}`)
+    .join("\n");
 
   const languageRule =
     language === "ur"
@@ -69,19 +81,31 @@ ${plantContext}
 Analyze the photo and reply with COMPACT single-line JSON ONLY (no markdown fences, no extra whitespace, no text outside JSON).
 
 Allowed Product Catalog (choose ONLY from these IDs, maximum 3):
-${catalogText}
+Fertilizers (ONLY when a genuine nutrient deficiency is visible):
+${fertilizersText}
+Fungicides (for fungal/bacterial leaf diseases):
+${fungicidesText}
+Insecticides (ONLY for insect/mite pest infestations):
+${insecticidesText}
 
 Rules:
-1. If the photo is NOT a plant/leaf or is too unclear, set "isPlantOrLeaf" accordingly and "confidence" below 50.
+1. If the photo is NOT a plant/leaf or is too unclear, set "isPlantOrLeaf" accordingly, "issueCategory":"uncertain", "confidence" below 50, and "fertilizerOrMedicine":[].
 ${languageRule}
 3. Never output scientific/Latin plant names; use common everyday names only.
-4. Keep every text field short and direct:
+4. Set "issueCategory" to one of: "healthy", "fungal_or_bacterial", "pest_or_insect", "nutrient_deficiency", "watering_or_environmental", "viral", "uncertain".
+5. Strict Product Rules:
+   - Recommend fertilizers ONLY when a genuine nutritional deficiency is identified. NEVER recommend fertilizers for fungal/bacterial diseases, pest attacks, healthy plants, or overwatering.
+   - For fungal diseases such as Tomato Early Blight, recommend appropriate disease management ("copper-fungicide" or "mancozeb-fungicide"; "sulfur-fungicide" for powdery mildew) — NEVER recommend "neem-oil" as a default for Tomato Early Blight.
+   - Recommend insecticides ONLY for active insect/mite pest problems.
+   - For healthy plants, overwatering/environmental stress, viral issues without insect vectors, or uncertain diagnosis, set "fertilizerOrMedicine": [].
+   - NEVER invent product dosages, mixing ratios, or custom application instructions (no ml, grams, spoons, or spray schedules); tell users to follow the package label.
+6. Keep every text field short and direct:
    - "diseaseOrCondition": 1 short sentence.
-   - "treatment": at most 3 short, practical care tips in 1–2 concise sentences.
-   - "fertilizerOrMedicine": at most 3 product IDs from the catalog above, each with 1 short phrase for "reason" (or [] if none needed). Never invent products.
+   - "treatment": at most 3 short, practical care tips in 1–2 concise sentences (no invented dosages).
+   - "fertilizerOrMedicine": at most 3 matching product IDs from the catalog above, each with 1 short phrase for "reason" (or [] when none needed/uncertain). Never invent products.
    - "whatWillImprove": 1 short sentence.
-5. Exact JSON keys:
-{"isPlantOrLeaf":true,"plantName":{"en":"Elephant Bush","ur":"ایلیفینٹ بش"},"diseaseOrCondition":{"en":"...","ur":"..."},"isHealthy":false,"confidence":85,"treatment":{"en":"...","ur":"..."},"fertilizerOrMedicine":[{"id":"neem-oil","reason":{"en":"...","ur":"..."}}],"whatWillImprove":{"en":"...","ur":"..."}}`;
+7. Exact JSON keys:
+{"isPlantOrLeaf":true,"plantName":{"en":"Elephant Bush","ur":"ایلیفینٹ بش"},"diseaseOrCondition":{"en":"...","ur":"..."},"isHealthy":false,"confidence":85,"issueCategory":"fungal_or_bacterial","treatment":{"en":"...","ur":"..."},"fertilizerOrMedicine":[{"id":"copper-fungicide","reason":{"en":"...","ur":"..."}}],"whatWillImprove":{"en":"...","ur":"..."}}`;
 }
 
 interface PlantNetApiResponse {

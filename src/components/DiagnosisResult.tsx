@@ -42,7 +42,8 @@ export function DiagnosisResult({
   const isLowConfidence =
     !diagnosis.isPlantOrLeaf ||
     diagnosis.confidence < 60 ||
-    diagnosis.confidenceLevel === "low";
+    diagnosis.confidenceLevel === "low" ||
+    Boolean(diagnosis.isDiagnosisUncertain);
 
   const confidenceBadgeClasses =
     diagnosis.confidenceLevel === "high"
@@ -112,8 +113,8 @@ export function DiagnosisResult({
               }`}
             >
               {isUrdu
-                ? "بہتر نتیجے کے لیے قدرتی روشنی میں پتے کے بالکل قریب سے صاف اور واضح تصویر لیں۔"
-                : "Try taking a sharp close-up photo of the leaf or plant in bright, even natural light."}
+                ? "تشخیص ابھی یقینی نہیں ہے، اس لیے کسی کھاد یا دوائی کی تصدیق نہیں کی جا سکتی۔ بہتر نتیجے کے لیے قدرتی روشنی میں پتے کے بالکل قریب سے صاف اور واضح تصویر اپ لوڈ کریں۔"
+                : "Because the diagnosis is uncertain, the right product recommendation cannot be confirmed yet. Please upload a sharp close-up photo in bright, even natural light."}
             </p>
 
             <button
@@ -212,7 +213,7 @@ export function DiagnosisResult({
       </section>
 
       {/* Recommended Products Card */}
-      {diagnosis.fertilizerOrMedicine.length > 0 && (
+      {diagnosis.fertilizerOrMedicine.length > 0 ? (
         <section className="rounded-[28px] border border-[#f2d6c6] bg-white/95 p-5 shadow-[0_10px_28px_rgba(180,100,60,0.06)] sm:p-7">
           <div className="mb-4 flex items-center gap-2.5 text-[#7a3f26]">
             <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#fde9dc] text-[#c2633e]">
@@ -220,7 +221,7 @@ export function DiagnosisResult({
             </div>
             <h3 className="font-serif text-lg font-semibold text-[#1e3d2b]">
               {isUrdu
-                ? "تجویز کردہ کھاد یا دوائی 🧪"
+                ? "تجویز کردہ مصنوعات 🧪"
                 : "Recommended Products 🧪"}
             </h3>
           </div>
@@ -234,6 +235,12 @@ export function DiagnosisResult({
               const showDistinctReason =
                 productReason.trim().toLowerCase() !==
                 productUse.trim().toLowerCase();
+              const categoryBadgeClasses =
+                item.type === "fertilizer"
+                  ? "border-[#b7dcc0] bg-[#e4f3e7] text-[#1f5133]"
+                  : item.type === "fungicide"
+                    ? "border-[#f4cb9f] bg-[#fdecd8] text-[#8d491f]"
+                    : "border-[#f5d2dc] bg-[#fff1f4] text-[#8a3f54]";
 
               return (
                 <div
@@ -245,7 +252,9 @@ export function DiagnosisResult({
                       <span className="font-semibold text-[#1e3d2b]">
                         {productName}
                       </span>
-                      <span className="rounded-full border border-[#f5d2dc] bg-[#fff1f4] px-2.5 py-0.5 text-xs font-medium text-[#8a3f54]">
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${categoryBadgeClasses}`}
+                      >
                         {formatProductTypeLabel(item.type, language)}
                       </span>
                     </div>
@@ -285,8 +294,34 @@ export function DiagnosisResult({
 
           <p className="mt-3 text-xs text-[#6a7d70]">
             {isUrdu
-              ? "دراز پر دستیابی اور قیمتیں بدل سکتی ہیں۔"
-              : "Availability and prices on Daraz can change."}
+              ? "خوراک، استعمال کے طریقے اور حفاظتی تدابیر کے لیے پروڈکٹ کے پیکٹ پر دی گئی ہدایات پر عمل کریں۔ دراز پر دستیابی اور قیمتیں بدل سکتی ہیں۔"
+              : "Always follow the product package label for dosage, instructions, and safety precautions. Availability and prices on Daraz can change."}
+          </p>
+        </section>
+      ) : (
+        <section className="rounded-[28px] border border-[#dceadf] bg-white/95 p-5 shadow-[0_10px_28px_rgba(45,90,63,0.05)] sm:p-7">
+          <div className="mb-2 flex items-center gap-2.5 text-[#27543a]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#e7f4ea] text-[#2e6345]">
+              <FlaskConical className="h-4 w-4" />
+            </div>
+            <h3 className="font-serif text-lg font-semibold text-[#1e3d2b]">
+              {isUrdu
+                ? "کھاد یا دوائی کی ضرورت 🧪"
+                : "Product Recommendation 🧪"}
+            </h3>
+          </div>
+          <p
+            className={`text-sm text-[#3b5244] ${
+              isUrdu ? "leading-[2]" : "leading-relaxed"
+            }`}
+          >
+            {diagnosis.isHealthy
+              ? isUrdu
+                ? "پودا صحت مند نظر آ رہا ہے، اس لیے اس وقت کسی کھاد، فنجی سائیڈ یا کیڑے مار دوائی کی ضرورت نہیں ہے۔"
+                : "Your plant looks healthy, so no fertilizer, fungicide, or insecticide is needed right now."
+              : isUrdu
+                ? "اس حالت کے لیے کسی کھاد یا کیمیکل اسپرے کی ضرورت نہیں ہے۔ اوپر دی گئی دیکھ بھال کی ہدایات پر عمل کریں۔"
+                : "No fertilizer or chemical product is recommended for this issue right now. Follow the care guidance above."}
           </p>
         </section>
       )}
